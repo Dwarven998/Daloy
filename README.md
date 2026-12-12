@@ -36,7 +36,7 @@
 
 | Area | Technology |
 |---|---|
-| Language | TypeScript 7 (server, scripts, tests and browser scripts) |
+| Language | TypeScript 6 (server, scripts, tests and browser scripts) |
 | Frontend | Server-rendered EJS 7 views; plain CSS design system (`public/css/app.css`); small TypeScript browser modules (`src/**/client/*.ts` compiled to `public/js`) |
 | Backend | Node.js 24, Express 5, organized as vertical slices (`src/features/*`) |
 | Database | PostgreSQL 14+ (developed on 18.6) |
