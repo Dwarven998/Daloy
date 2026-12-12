@@ -489,7 +489,7 @@ npm test            # unit, integration (HTTP), concurrency and rate-limit tests
 |---|---|
 | Final achieved level | **Level 3 implemented**. Verified through Level 2, except one Level 1 check that needs a real phone. Level 3 still needs deployment and real-phone camera checks. |
 | Completed features | Everything listed in section 9 |
-| Acceptance results | **38 passed, 0 failed, 4 not yet tested** (phone QR app, physical-phone camera scan, HTTPS deployment, deployed mobile camera) |
+| Acceptance results | **39 passed, 0 failed, 3 not yet tested** (phone QR app, physical-phone camera scan, deployed mobile camera) |
 | Automated tests | 44 / 44 passing |
 | Demo accounts | `organizer` / `Organizer@2026`, `doorstaff` / `DoorStaff@2026` |
 | Local URLs | Attendee site http://localhost:3000/ · Staff console http://localhost:3000/staff/login |
