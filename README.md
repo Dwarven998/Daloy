@@ -26,7 +26,7 @@
 |---|---|
 | Current implementation level | **Level 3**: every Level 1, 2 and 3 requirement is implemented |
 | Highest fully completed level | **Level 2**: all Level 2 checks pass. Level 1 has one check that is waiting on a test with a real phone (see below). |
-| Live site | https://daloy-ecru.vercel.app (Vercel + Supabase) |
+| Live sites | https://daloy-ecru.vercel.app (Vercel) and https://eventpass-hl0i.onrender.com (Render), sharing one Supabase database |
 | Acceptance checks **passed** | **39** of 42 |
 | Acceptance checks **failed** | **0** |
 | Acceptance checks **not yet tested** | **3**: scanning with a phone's QR app, scanning a physical phone with the camera, camera on the deployed site |
@@ -437,7 +437,8 @@ Both hosts run the same app against one Supabase database. Use the **same `TICKE
 
 ## 13. Known Limitations
 
-- **Render is not deployed yet.** Its build and start commands were only run locally. The three checks that need a real phone are also untested.
+- **Three checks that need a real phone are untested** (see section 2).
+- **Emails fail on Render.** In live testing the Vercel site's emails were accepted by the sandbox and the Render site's were logged as `failed`, most likely because Render's free plan blocks outgoing SMTP ports. Registration and tickets still work.
 - **Rate limits are stored in memory per instance.** On serverless or multiple instances each instance counts separately, so limits are looser than configured. A shared store such as Redis would make them exact.
 - **Check-in counter** updates by polling every 5 s, not over websockets. A device's own scans update immediately.
 - **Ethereal** (default transport) creates a new throwaway inbox each time the server starts; its login is printed to the server console. Use a fixed SMTP account in production. Messages go to the sandbox only and are never delivered to real addresses.
