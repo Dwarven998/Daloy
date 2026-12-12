@@ -1,0 +1,172 @@
+<%
+  const d = h.dateBadge(event.starts_at);
+  const here = '/staff/events/' + event.id + (tab === 'waitlist' ? '?tab=waitlist' : h.qs(filters));
+  const totalShown = registrations.length;
+%>
+<div class="page-header">
+  <div class="event-headline">
+    <div class="date-block" aria-hidden="true"><span class="date-block__m"><%= d.month %></span><span class="date-block__d"><%= d.day %></span><span class="date-block__w"><%= d.weekday %></span></div>
+    <div>
+      <div class="row-wrap">
+        <%- h.eventStatusBadge(event.status) %>
+        <% if (event.hasEnded) { %><%- h.badge('Ended', 'neutral') %><% } else if (event.isLive) { %><span class="badge badge--teal"><span class="badge__dot"></span>Live now</span><% } %>
+        <% if (event.isFull) { %><%- h.badge('Full', 'danger') %><% } %>
+      </div>
+      <h1 style="margin-top:6px"><%= event.title %></h1>
+      <div class="headline-meta">
+        <span><%- h.icon('calendar', { size: 15 }) %><%= h.formatDate(event.starts_at) %></span>
+        <span><%- h.icon('clock', { size: 15 }) %><%= h.formatTimeRange(event.starts_at, event.ends_at) %></span>
+        <span><%- h.icon('pin', { size: 15 }) %><%= event.venue %></span>
+      </div>
+    </div>
+  </div>
+  <div class="page-header__actions">
+    <a class="btn" href="/staff/events/<%= event.id %>/edit"><%- h.icon('edit', { size: 16 }) %>Edit</a>
+    <% if (event.status !== 'published' && !event.hasEnded) { %>
+      <form method="post" action="/staff/events/<%= event.id %>/status" data-confirm="Attendees will be able to see and register for this event." data-confirm-title="Publish this event?" data-confirm-ok="Publish" data-confirm-tone="info">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>"><input type="hidden" name="status" value="published">
+        <button class="btn" type="submit"><%- h.icon('eye', { size: 16 }) %>Publish</button>
+      </form>
+    <% } %>
+    <% if (event.status === 'published') { %>
+      <form method="post" action="/staff/events/<%= event.id %>/status" data-confirm="The event will be hidden from attendees and stop accepting registrations. Existing tickets stay valid and check-in still works." data-confirm-title="Close this event?" data-confirm-ok="Close event">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>"><input type="hidden" name="status" value="closed">
+        <button class="btn btn--danger-soft" type="submit"><%- h.icon('lock', { size: 16 }) %>Close</button>
+      </form>
+    <% } %>
+    <a class="btn" href="/staff/events/<%= event.id %>/export.csv"><%- h.icon('download', { size: 16 }) %>Export CSV</a>
+    <a class="btn btn--primary" href="/staff/check-in?event=<%= event.id %>"><%- h.icon('scan', { size: 16 }) %>Check-in</a>
+  </div>
+</div>
+
+<section class="metric-strip" aria-label="Event totals">
+  <div class="metric"><div class="metric__label">Registered / capacity</div><div class="metric__value"><%= event.active_count %> <small>/ <%= event.capacity %></small></div><div class="metric__hint"><%= h.spotsText(event) %></div></div>
+  <div class="metric"><div class="metric__label">Checked in / registered</div><div class="metric__value"><%= event.checked_in_count %> <small>/ <%= event.active_count %></small></div><div class="metric__hint"><%= event.checkInPercent %>% arrived</div></div>
+  <div class="metric"><div class="metric__label">Confirmed, not yet in</div><div class="metric__value"><%= event.confirmed_count %></div><div class="metric__hint">Valid tickets</div></div>
+  <div class="metric"><div class="metric__label">Waitlisted</div><div class="metric__value"><%= event.waitlisted_count %></div><div class="metric__hint">Not counted in capacity</div></div>
+  <div class="metric"><div class="metric__label">Cancelled</div><div class="metric__value"><%= event.cancelled_count %></div><div class="metric__hint">Spots released</div></div>
+  <div class="metric"><div class="metric__label">No-shows</div><div class="metric__value"><%= event.noShowCount === null ? '—' : event.noShowCount %></div><div class="metric__hint"><%= event.noShowCount === null ? 'Shown after start' : 'Confirmed, not checked in' %></div></div>
+</section>
+
+<section class="card section-gap">
+  <nav class="tabs" aria-label="Event sections" style="padding: 0 var(--s-4)">
+    <a href="/staff/events/<%= event.id %>" <%- tab === 'attendees' ? 'aria-current="page"' : '' %>><%- h.icon('users', { size: 16 }) %>Attendees <span class="count"><%= event.active_count + event.waitlisted_count + event.cancelled_count %></span></a>
+    <a href="/staff/events/<%= event.id %>?tab=waitlist" <%- tab === 'waitlist' ? 'aria-current="page"' : '' %>><%- h.icon('hourglass', { size: 16 }) %>Waitlist <span class="count"><%= waitlist.length %></span></a>
+  </nav>
+
+  <% if (tab === 'attendees') { %>
+    <form class="toolbar" method="get" action="/staff/events/<%= event.id %>" role="search" data-autosubmit>
+      <div class="input-group">
+        <%- h.icon('search', { size: 16 }) %>
+        <label class="sr-only" for="att-q">Search attendees</label>
+        <input class="input" id="att-q" type="search" name="q" value="<%= filters.q %>" placeholder="Search name, email or ticket code">
+      </div>
+      <label class="sr-only" for="att-status">Status</label>
+      <select class="select" id="att-status" name="status">
+        <option value="">All statuses</option>
+        <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Registered (confirmed + checked in)</option>
+        <% ['confirmed', 'checked_in', 'waitlisted', 'cancelled'].forEach(function (s) { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= h.REG_STATUS[s].label %></option><% }) %>
+      </select>
+      <noscript><button class="btn" type="submit">Apply</button></noscript>
+      <div class="toolbar__end"><span class="result-count"><%= totalShown %> shown</span></div>
+    </form>
+
+    <% if (!registrations.length) { %>
+      <div class="empty">
+        <div class="empty__icon"><%- h.icon('users', { size: 22 }) %></div>
+        <% if (filters.q || filters.status) { %>
+          <h3>No matching registrations</h3><p>Try another name or ticket code, or clear the filters.</p>
+          <a class="btn" href="/staff/events/<%= event.id %>">Clear filters</a>
+        <% } else { %>
+          <h3>No registrations yet</h3><p><%= event.status === 'published' ? 'Share the public event page to start getting registrations.' : 'Publish this event so attendees can register.' %></p>
+        <% } %>
+      </div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table table--responsive">
+          <thead>
+            <tr><th>Attendee</th><th>Mobile</th><th>Ticket code</th><th>Registered at</th><th>Check-in status</th><th class="cell-actions"><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <% registrations.forEach(function (r) { %>
+              <tr class="<%= r.status === 'cancelled' ? 'is-muted' : '' %>">
+                <td class="td-primary">
+                  <a class="row-link" href="/staff/registrations/<%= r.id %>"><%= r.full_name %></a>
+                  <div class="cell-sub"><%= r.email %></div>
+                </td>
+                <td data-label="Mobile" class="num"><%= r.mobile %></td>
+                <td data-label="Ticket code"><span class="code-chip"><%= r.ticket_code %></span></td>
+                <td data-label="Registered at" class="nowrap"><%= h.formatDateTime(r.registered_at) %></td>
+                <td data-label="Check-in status">
+                  <%- h.regStatusBadge(r.status) %>
+                  <% if (r.status === 'checked_in') { %><div class="cell-sub"><%= h.formatTime(r.checked_in_at) %><% if (r.checked_in_by_name) { %> · <%= r.checked_in_by_name %><% } %></div><% } %>
+                </td>
+                <td class="cell-actions">
+                  <details class="menu" style="display:inline-block">
+                    <summary class="btn btn--ghost btn--icon btn--sm" aria-label="Actions for <%= r.full_name %>"><%- h.icon('more', { size: 16 }) %></summary>
+                    <div class="menu__panel">
+                      <a class="menu__item" href="/staff/registrations/<%= r.id %>"><%- h.icon('eye', { size: 16 }) %>View details</a>
+                      <% if (r.status === 'checked_in') { %>
+                        <form method="post" action="/staff/check-ins/<%= r.id %>/undo" data-confirm="<%= r.full_name %> will be marked as not checked in and their ticket can be scanned again. The undo is recorded in the audit log." data-confirm-title="Undo this check-in?" data-confirm-ok="Undo check-in" data-confirm-tone="info">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken() %>"><input type="hidden" name="return_to" value="<%= here %>">
+                          <button class="menu__item" type="submit"><%- h.icon('undo', { size: 16 }) %>Undo check-in</button>
+                        </form>
+                      <% } %>
+                      <% if (r.status === 'confirmed' || r.status === 'waitlisted') { %>
+                        <div class="menu__sep"></div>
+                        <form method="post" action="/staff/registrations/<%= r.id %>/cancel" data-confirm="<%= r.full_name %>’s ticket (<%= r.ticket_code %>) will stop working<%= r.status === 'confirmed' ? ' and one spot will be released' : '' %>." data-confirm-title="Cancel this registration?" data-confirm-ok="Cancel registration">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken() %>"><input type="hidden" name="return_to" value="<%= here %>">
+                          <button class="menu__item menu__item--danger" type="submit"><%- h.icon('ban', { size: 16 }) %>Cancel registration</button>
+                        </form>
+                      <% } else if (r.status === 'checked_in') { %>
+                        <div class="menu__sep"></div>
+                        <button class="menu__item" type="button" disabled title="Checked-in registrations cannot be cancelled"><%- h.icon('ban', { size: 16 }) %>Can’t cancel (checked in)</button>
+                      <% } %>
+                    </div>
+                  </details>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } else { %>
+    <div class="card__body" style="padding-bottom:0">
+      <% if (!waitlist.length) { %>
+        <div class="empty">
+          <div class="empty__icon"><%- h.icon('hourglass', { size: 22 }) %></div>
+          <h3>Nobody is waiting</h3>
+          <p>When the event is full, attendees can join the waitlist. They’ll appear here in the order they joined.</p>
+        </div>
+      <% } else if (event.isFull) { %>
+        <div class="alert alert--warning"><%- h.icon('info') %><div>No spots are free (<%= event.active_count %> / <%= event.capacity %>). Cancel a registration or raise capacity before promoting someone.</div></div>
+      <% } else { %>
+        <div class="alert alert--success"><%- h.icon('checkCircle') %><div><strong><%= event.spotsLeft %> spot<%= event.spotsLeft === 1 ? '' : 's' %> available.</strong> Promote people in order, starting with #1.</div></div>
+      <% } %>
+    </div>
+    <% if (waitlist.length) { %>
+      <ol class="queue mt-3">
+        <% waitlist.forEach(function (w, i) { %>
+          <li>
+            <span class="queue__pos" aria-label="Position <%= w.position %>"><%= w.position %></span>
+            <div class="grow">
+              <a class="row-link" style="font-weight:600;color:var(--text)" href="/staff/registrations/<%= w.id %>"><%= w.full_name %></a>
+              <div class="small muted"><%= w.email %> · joined <%= h.formatDateTime(w.waitlisted_at) %></div>
+            </div>
+            <% if (i === 0) { %>
+              <form method="post" action="/staff/events/<%= event.id %>/waitlist/promote" data-confirm="<%= w.full_name %> will get a confirmed ticket and an email with their QR code." data-confirm-title="Promote from waitlist?" data-confirm-ok="Promote" data-confirm-tone="info">
+                <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                <input type="hidden" name="registration_id" value="<%= w.id %>">
+                <input type="hidden" name="return_to" value="/staff/events/<%= event.id %>?tab=waitlist">
+                <button class="btn btn--primary btn--sm" type="submit" <%= event.isFull || event.hasEnded ? 'disabled' : '' %>><%- h.icon('arrowUp', { size: 15 }) %>Promote</button>
+              </form>
+            <% } else { %>
+              <span class="small muted">Waiting</span>
+            <% } %>
+          </li>
+        <% }) %>
+      </ol>
+    <% } %>
+  <% } %>
+</section>

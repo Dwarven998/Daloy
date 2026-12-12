@@ -1,0 +1,15 @@
+<dialog class="dialog" id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <div class="dialog__body">
+      <div class="dialog__icon" data-confirm-icon><%- h.icon('alert', { size: 20 }) %></div>
+      <div>
+        <h2 id="confirm-title" data-confirm-title>Are you sure?</h2>
+        <p data-confirm-body></p>
+      </div>
+    </div>
+    <div class="dialog__actions">
+      <button class="btn" value="cancel" autofocus>Go back</button>
+      <button class="btn btn--danger" value="confirm" data-confirm-ok>Confirm</button>
+    </div>
+  </form>
+</dialog>

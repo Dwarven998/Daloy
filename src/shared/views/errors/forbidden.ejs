@@ -1,0 +1,10 @@
+<div class="narrow" style="padding: 48px 0">
+  <div class="card">
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('lock', { size: 22 }) %></div>
+      <h1 style="font-size:1.25rem">Organizer access required</h1>
+      <p>Your account (<%= currentUser.role === 'door_staff' ? 'Door staff' : currentUser.role %>) can use the check-in screen, but this page is limited to organizers.</p>
+      <a class="btn btn--primary" href="/staff/check-in"><%- h.icon('scan', { size: 16 }) %>Go to check-in</a>
+    </div>
+  </div>
+</div>

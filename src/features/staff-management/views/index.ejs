@@ -1,0 +1,34 @@
+<div class="page-header">
+  <div>
+    <h1>Staff</h1>
+    <p>Organizers manage events and staff. Door staff can only check people in.</p>
+  </div>
+  <div class="page-header__actions">
+    <a class="btn btn--primary" href="/staff/team/new"><%- h.icon('userPlus', { size: 16 }) %>Add staff member</a>
+  </div>
+</div>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table table--responsive">
+      <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th><th class="num">Check-ins</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+        <% members.forEach(function (m) { const self = currentUser && currentUser.id === m.id; %>
+          <tr class="<%= m.is_active ? '' : 'is-muted' %>">
+            <td class="td-primary">
+              <div class="row">
+                <span class="avatar <%= m.role === 'organizer' ? '' : 'avatar--teal' %>"><%= h.initials(m.name) %></span>
+                <div><span style="font-weight:600"><%= m.name %></span><%= self ? ' (you)' : '' %><div class="cell-sub">@<%= m.username %></div></div>
+              </div>
+            </td>
+            <td data-label="Role"><%- h.roleBadge(m.role) %></td>
+            <td data-label="Status"><%- m.is_active ? h.badge('Active', 'success') : h.badge('Deactivated', 'neutral') %></td>
+            <td data-label="Last sign-in" class="nowrap"><%= m.last_login_at ? h.formatDateTime(m.last_login_at) : 'Never' %></td>
+            <td data-label="Check-ins" class="num"><%= h.number(m.checkins_count || 0) %></td>
+            <td class="td-actions"><a class="btn btn--sm" href="/staff/team/<%= m.id %>/edit"><%- h.icon('edit', { size: 14 }) %>Edit</a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>

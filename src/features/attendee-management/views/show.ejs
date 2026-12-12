@@ -1,0 +1,82 @@
+<% const back = '/staff/registrations/' + reg.id; %>
+<div class="page-header">
+  <div class="row" style="align-items:flex-start">
+    <span class="avatar" style="width:44px;height:44px;font-size:14px"><%= h.initials(reg.full_name) %></span>
+    <div>
+      <div class="row-wrap"><%- h.regStatusBadge(reg.status) %><% if (position) { %><%- h.badge('#' + position + ' in queue', 'warning') %><% } %></div>
+      <h1 style="margin-top:6px"><%= reg.full_name %></h1>
+      <p><a href="/staff/events/<%= reg.event_id %>"><%= reg.event_title %></a> · <%= h.formatDate(reg.event_starts_at) %></p>
+    </div>
+  </div>
+  <div class="page-header__actions">
+    <% if (reg.status === 'checked_in') { %>
+      <form method="post" action="/staff/check-ins/<%= reg.id %>/undo" data-confirm="The ticket will become valid again and can be checked in. The undo is recorded in the audit log." data-confirm-title="Undo this check-in?" data-confirm-ok="Undo check-in" data-confirm-tone="info">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>"><input type="hidden" name="return_to" value="<%= back %>">
+        <button class="btn" type="submit"><%- h.icon('undo', { size: 16 }) %>Undo check-in</button>
+      </form>
+    <% } %>
+    <% if (reg.status !== 'cancelled') { %>
+      <form method="post" action="/staff/registrations/<%= reg.id %>/resend-email">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="btn" type="submit"><%- h.icon('mail', { size: 16 }) %>Resend email</button>
+      </form>
+    <% } %>
+    <% if (reg.status === 'confirmed' || reg.status === 'waitlisted') { %>
+      <form method="post" action="/staff/registrations/<%= reg.id %>/cancel" data-confirm="This ticket will stop working<%= reg.status === 'confirmed' ? ' and one spot will be released' : '' %>." data-confirm-title="Cancel this registration?" data-confirm-ok="Cancel registration">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>"><input type="hidden" name="return_to" value="<%= back %>">
+        <button class="btn btn--danger-soft" type="submit"><%- h.icon('ban', { size: 16 }) %>Cancel registration</button>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card__header"><h2>Registration</h2></div>
+    <div class="card__body">
+      <dl class="dl">
+        <dt>Ticket code</dt><dd class="mono"><%= reg.ticket_code %></dd>
+        <dt>Email</dt><dd><%= reg.email %></dd>
+        <dt>Mobile</dt><dd><%= reg.mobile %></dd>
+        <dt>Event</dt><dd><%= reg.event_title %><div class="small muted"><%= h.formatDate(reg.event_starts_at) %> · <%= h.formatTimeRange(reg.event_starts_at, reg.event_ends_at) %> · <%= reg.event_venue %></div></dd>
+        <dt>Status</dt><dd><%- h.regStatusBadge(reg.status) %></dd>
+        <% if (reg.status === 'checked_in') { %><dt>Checked in</dt><dd><%= h.formatDateTime(reg.checked_in_at) %><% if (reg.checked_in_by_name) { %> by <%= reg.checked_in_by_name %><% } %></dd><% } %>
+        <% if (reg.status === 'checked_in') { %><dt>Cancellation</dt><dd class="muted">Not allowed: checked-in registrations cannot be cancelled.</dd><% } %>
+      </dl>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__header"><h2>History</h2></div>
+      <ul class="feed">
+        <li><span class="feed__icon feed__icon--info"><%- h.icon('ticket', { size: 15 }) %></span><div><div class="feed__text">Registered<%= reg.waitlisted_at ? ' (joined waitlist)' : '' %></div><div class="feed__meta"><%= h.formatDateTime(reg.registered_at) %></div></div></li>
+        <% if (reg.promoted_at) { %><li><span class="feed__icon feed__icon--info"><%- h.icon('arrowUp', { size: 15 }) %></span><div><div class="feed__text">Promoted from waitlist</div><div class="feed__meta"><%= h.formatDateTime(reg.promoted_at) %></div></div></li><% } %>
+        <% if (reg.last_undo_at) { %><li><span class="feed__icon feed__icon--warning"><%- h.icon('undo', { size: 15 }) %></span><div><div class="feed__text">Check-in undone</div><div class="feed__meta"><%= h.formatDateTime(reg.last_undo_at) %> · see audit log for who</div></div></li><% } %>
+        <% if (reg.checked_in_at) { %><li><span class="feed__icon feed__icon--success"><%- h.icon('check', { size: 15 }) %></span><div><div class="feed__text">Checked in<% if (reg.checked_in_by_name) { %> by <%= reg.checked_in_by_name %><% } %></div><div class="feed__meta"><%= h.formatDateTime(reg.checked_in_at) %></div></div></li><% } %>
+        <% if (reg.cancelled_at) { %><li><span class="feed__icon feed__icon--danger"><%- h.icon('ban', { size: 15 }) %></span><div><div class="feed__text">Cancelled by <%= reg.cancelled_by_attendee ? 'the attendee' : 'staff' %></div><div class="feed__meta"><%= h.formatDateTime(reg.cancelled_at) %></div></div></li><% } %>
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card__header"><div><h2>Emails</h2><div class="sub">Actual delivery results</div></div></div>
+      <% if (!emails.length) { %>
+        <div class="card__body small muted">No emails recorded for this registration.</div>
+      <% } else { %>
+        <ul class="feed">
+          <% emails.forEach(function (m) { const tone = m.status === 'sent' ? 'success' : m.status === 'failed' ? 'danger' : 'neutral'; %>
+            <li>
+              <span class="feed__icon feed__icon--<%= tone %>"><%- h.icon(m.status === 'sent' ? 'mail' : m.status === 'failed' ? 'xCircle' : 'info', { size: 15 }) %></span>
+              <div class="grow">
+                <div class="feed__text"><%= { registration_confirmed: 'Registration confirmation', waitlist_joined: 'Waitlist confirmation', waitlist_promoted: 'Waitlist promotion' }[m.kind] %> · <strong><%= m.status %></strong></div>
+                <div class="feed__meta"><%= h.formatDateTime(m.created_at) %> · to <%= m.recipient %></div>
+                <% if (m.error) { %><div class="feed__meta" style="color:var(--danger)"><%= m.error %></div><% } %>
+                <% if (m.preview_url) { %><a class="small" href="<%= m.preview_url %>" target="_blank" rel="noopener noreferrer">View in sandbox inbox</a><% } %>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+</div>

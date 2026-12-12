@@ -1,0 +1,149 @@
+<%
+  const resultIcons = { success: 'checkCircle', already: 'alert', waitlisted: 'hourglass', cancelled: 'ban', invalid: 'xCircle', not_event_day: 'calendar' };
+  const invalidText = { unrecognised: 'This code is not a valid ticket.', not_found: 'No ticket with this code exists.', other_event: 'This ticket is for a different event.' };
+  const isOrg = currentUser && currentUser.role === 'organizer';
+%>
+<div class="page-header">
+  <div>
+    <h1>Check-in</h1>
+    <p>Scan an attendee’s QR code or type their ticket code. Only confirmed tickets for the selected event are let in.</p>
+  </div>
+</div>
+
+<% if (!events.length) { %>
+  <section class="card">
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('calendar', { size: 22 }) %></div>
+      <h3>No events to check in</h3>
+      <p>Published events from the last two days and upcoming ones appear here.</p>
+      <% if (isOrg) { %><a class="btn btn--primary" href="/staff/events">Go to events</a><% } %>
+    </div>
+  </section>
+<% } else { %>
+
+<form class="card card__body checkin-event" method="get" action="/staff/check-in" data-autosubmit style="margin-bottom:var(--s-4)">
+  <label class="label" for="checkin-event" style="margin:0">Event</label>
+  <select class="select" id="checkin-event" name="event">
+    <% if (!selected) { %><option value="" selected>Choose an event…</option><% } %>
+    <% events.forEach(function (e) { %>
+      <option value="<%= e.id %>" <%= selected && selected.id === e.id ? 'selected' : '' %>><%= e.title %> — <%= h.formatDate(e.starts_at) %><%= e.isEventDay ? ' (today)' : '' %></option>
+    <% }) %>
+  </select>
+  <noscript><button class="btn" type="submit">Open</button></noscript>
+  <% if (selected) { %>
+    <span class="small muted"><%- h.icon('pin', { size: 14 }) %> <%= selected.venue %> · <%= h.formatTimeRange(selected.starts_at, selected.ends_at) %></span>
+  <% } %>
+</form>
+
+<% if (!selected) { %>
+  <section class="card"><div class="empty"><div class="empty__icon"><%- h.icon('scan', { size: 22 }) %></div><h3>Choose an event to start</h3><p>None of the events is today. Pick one above.</p></div></section>
+<% } else { %>
+
+<% if (!selected.isEventDay) { %>
+  <div class="alert alert--warning" style="margin-bottom:var(--s-4)" role="status">
+    <%- h.icon('alert', { size: 18 }) %>
+    <div><div class="alert__title">Today is not the event day</div>Check-in for this event only works on <%= h.formatDate(selected.starts_at) %>. Scans will be refused until then.</div>
+  </div>
+<% } %>
+
+<div class="checkin-layout" id="checkin" data-event-id="<%= selected.id %>" data-csrf="<%= csrfToken() %>">
+  <div class="stack">
+    <section class="card">
+      <div class="card__header">
+        <div><h2>Camera scanner</h2><div class="sub">Hold the QR code inside the frame</div></div>
+        <div class="scanner__controls">
+          <button class="btn btn--sm" type="button" data-scan-stop hidden><%- h.icon('cameraOff', { size: 15 }) %>Stop camera</button>
+        </div>
+      </div>
+      <div class="card__body">
+        <div class="scanner" data-scanner>
+          <div id="qr-reader" hidden></div>
+          <div class="scanner__frame" data-scan-frame hidden></div>
+          <span class="scanner__status" data-scan-status hidden><span class="live-dot"></span>Scanning</span>
+          <div class="scanner__idle" data-scan-idle>
+            <%- h.icon('camera', { size: 36 }) %>
+            <h3>Camera is off</h3>
+            <p class="small" data-scan-message>Start the camera to scan tickets. Your browser will ask for permission the first time.</p>
+            <button class="btn btn--primary" type="button" data-scan-start><%- h.icon('camera', { size: 16 }) %>Start camera</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-live="assertive" aria-atomic="true" data-result-region>
+      <% if (result) { const a = result.attendee; %>
+        <div class="result result--<%= result.tone %> is-new" role="status">
+          <span class="result__icon"><%- h.icon(resultIcons[result.type], { size: 30 }) %></span>
+          <div class="grow">
+            <div class="result__title"><%= result.title %></div>
+            <% if (a) { %><div class="result__sub"><%= a.name %></div><div class="result__code"><%= a.ticketCode %></div><% } %>
+            <% if (result.type === 'already') { %><div class="result__sub">First checked in <%= result.checkedInAtLabel %><%= result.checkedInBy ? ' by ' + result.checkedInBy : '' %></div><% } %>
+            <% if (result.type === 'invalid') { %><div class="result__sub"><%= invalidText[result.reason] || 'This ticket cannot be used for this event.' %></div><% } %>
+            <% if (result.message) { %><div class="result__sub"><%= result.message %></div><% } %>
+          </div>
+        </div>
+      <% } else { %>
+        <div class="result result--idle">
+          <span class="result__icon"><%- h.icon('ticket', { size: 26 }) %></span>
+          <div><div class="result__title">Ready to scan</div><div class="result__sub small">Results appear here in large text.</div></div>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card__header"><div><h2>Manual entry</h2><div class="sub">If the QR code won’t scan, type the code printed under it</div></div></div>
+      <div class="card__body">
+        <form class="manual-form" method="post" action="/staff/check-in" data-manual-form>
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <input type="hidden" name="event_id" value="<%= selected.id %>">
+          <label class="sr-only" for="manual-code">Ticket code</label>
+          <input class="input mono" id="manual-code" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. CDM-7K2Q-9XMP-4HRT-A1B2">
+          <button class="btn btn--primary" type="submit"><%- h.icon('check', { size: 16 }) %>Check in</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card__header"><div><h2>Live count</h2><div class="sub" data-counter-updated>Updates automatically</div></div><span class="live-dot" aria-hidden="true"></span></div>
+      <div class="card__body">
+        <div class="live-counter">
+          <div class="live-counter__value"><span data-counter-in><%= selected.checked_in_count %></span><small> / <span data-counter-registered><%= selected.active_count %></span></small></div>
+          <div class="small muted">checked in of registered<br>Capacity <span data-counter-capacity><%= selected.capacity %></span> · <span data-counter-waitlisted><%= selected.waitlisted_count %></span> waitlisted</div>
+        </div>
+        <div class="meter" style="margin-top:var(--s-3)" role="img" aria-label="Check-in progress" data-counter-meter-label>
+          <span class="meter__fill" data-counter-meter style="width:<%= selected.checkInPercent %>%"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__header"><div><h2>Recent check-ins</h2><div class="sub">Undo a mistaken scan here</div></div></div>
+      <ul class="recent-list" data-recent>
+        <% if (!recent.length) { %>
+          <li class="small muted" data-recent-empty>No one has checked in yet.</li>
+        <% } %>
+        <% recent.forEach(function (r) { %>
+          <li>
+            <span class="avatar avatar--teal"><%= h.initials(r.full_name) %></span>
+            <div class="grow" style="min-width:0">
+              <div class="truncate" style="font-weight:600"><%= r.full_name %></div>
+              <div class="small muted"><%= h.formatTime(r.checked_in_at) %><%= r.checked_in_by_name ? ' · ' + r.checked_in_by_name : '' %></div>
+            </div>
+            <form method="post" action="/staff/check-ins/<%= r.id %>/undo" data-confirm="<%= r.full_name %>’s ticket will be valid again. The undo is recorded in the audit log." data-confirm-title="Undo this check-in?" data-confirm-ok="Undo check-in" data-confirm-tone="info">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <input type="hidden" name="return_to" value="/staff/check-in?event=<%= selected.id %>">
+              <button class="btn btn--sm btn--ghost" type="submit"><%- h.icon('undo', { size: 14 }) %>Undo</button>
+            </form>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script src="/vendor/html5-qrcode.min.js" defer></script>
+<script type="module" src="/js/features/check-in/client/scanner.js"></script>
+<% } %>
+<% } %>

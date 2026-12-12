@@ -1,0 +1,88 @@
+<%
+  const statusText = {
+    confirmed: ['checkCircle', 'Confirmed ticket — show this QR at the door'],
+    checked_in: ['check', 'Checked in' + (reg.checked_in_at ? ' at ' + h.formatTime(reg.checked_in_at) + ', ' + h.formatShortDate(reg.checked_in_at) : '')],
+    waitlisted: ['hourglass', 'On the waitlist — not a confirmed ticket yet'],
+    cancelled: ['ban', 'Cancelled — this ticket is no longer valid'],
+  }[reg.status];
+  const canCancel = reg.status === 'confirmed' || reg.status === 'waitlisted';
+  const cancelOpenNow = typeof cancelOpen !== 'undefined' && cancelOpen;
+%>
+<div class="ticket-wrap">
+  <a class="back-link no-print" href="/events/<%= reg.event_id %>"><%- h.icon('arrowLeft', { size: 16 }) %>Event details</a>
+
+  <% if (emailStatus === 'sent') { %>
+    <div class="alert alert--success no-print" style="margin-bottom:16px"><%- h.icon('mail') %><div>We emailed <%= reg.status === 'waitlisted' ? 'your waitlist confirmation' : 'your ticket' %> to <strong><%= reg.email %></strong>.</div></div>
+  <% } else if (emailStatus === 'failed') { %>
+    <div class="alert alert--warning no-print" style="margin-bottom:16px"><%- h.icon('alert') %><div>We couldn’t send the confirmation email right now. Your registration is saved: keep this page or note your ticket code.</div></div>
+  <% } %>
+
+  <article class="ticket" aria-label="Ticket for <%= reg.event_title %>">
+    <div class="ticket__head">
+      <div class="eyebrow"><%- h.icon('ticket', { size: 14 }) %> EventPass ticket</div>
+      <h1><%= reg.event_title %></h1>
+    </div>
+    <div class="ticket__status ticket__status--<%= reg.status %>" role="status">
+      <%- h.icon(statusText[0], { size: 18 }) %><span><%= statusText[1] %></span>
+    </div>
+
+    <% if (qr) { %>
+      <div class="ticket__qr <%= reg.status === 'checked_in' ? 'is-used' : '' %>">
+        <div role="img" aria-label="QR code containing ticket code <%= reg.ticket_code %>"><%- qr %></div>
+        <div class="ticket__code" data-copy-source><%= reg.ticket_code %></div>
+      </div>
+    <% } else if (reg.status === 'waitlisted') { %>
+      <div class="waitlist-pos">
+        <div class="muted small">Your position</div>
+        <div class="waitlist-pos__num">#<%= reg.position %></div>
+        <p class="text-2 mt-2">You are #<%= reg.position %> on the waitlist. If a spot opens, staff promote people in order and we’ll email your confirmed ticket.</p>
+        <p class="muted small mt-3">Reference code (not valid for entry): <span class="mono"><%= reg.ticket_code %></span></p>
+      </div>
+    <% } else { %>
+      <div class="waitlist-pos">
+        <p class="text-2">This registration was cancelled<% if (reg.cancelled_at) { %> on <%= h.formatDateTime(reg.cancelled_at) %><% } %>. The code <span class="mono"><%= reg.ticket_code %></span> will not be accepted at the door.</p>
+        <p class="mt-3"><a href="/events/<%= reg.event_id %>">Register again</a></p>
+      </div>
+    <% } %>
+
+    <div class="ticket__tear" aria-hidden="true"><span></span></div>
+
+    <div class="ticket__details">
+      <div class="full"><div class="kv__k">Attendee</div><div class="kv__v"><%= reg.full_name %></div></div>
+      <div><div class="kv__k">Date</div><div class="kv__v"><%= h.formatDate(reg.event_starts_at) %></div></div>
+      <div><div class="kv__k">Time (Cebu)</div><div class="kv__v"><%= h.formatTimeRange(reg.event_starts_at, reg.event_ends_at) %></div></div>
+      <div class="full"><div class="kv__k">Venue</div><div class="kv__v"><%= reg.event_venue %></div></div>
+      <div class="full"><div class="kv__k">Ticket code</div><div class="kv__v mono"><%= reg.ticket_code %></div></div>
+    </div>
+  </article>
+
+  <div class="ticket-actions">
+    <% if (qr) { %>
+      <a class="btn" href="/t/<%= reg.access_token %>/qr.png" download><%- h.icon('download', { size: 16 }) %>Save QR image</a>
+      <button class="btn" type="button" data-print><%- h.icon('printer', { size: 16 }) %>Print</button>
+    <% } %>
+    <button class="btn" type="button" data-copy="<%= reg.ticket_code %>"><%- h.icon('ticket', { size: 16 }) %>Copy code</button>
+  </div>
+  <p class="muted small no-print" style="text-align:center;margin-top:12px">Bookmark this page, or find it later with your ticket code and email.</p>
+
+  <% if (canCancel) { %>
+    <details class="disclosure" <%= cancelOpenNow ? 'open' : '' %>>
+      <summary><span class="row"><%- h.icon('ban', { size: 16 }) %><%= reg.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel my registration' %></span><%- h.icon('chevronDown', { size: 16 }) %></summary>
+      <div class="disclosure__body">
+        <p class="text-2 small">Can’t make it? Cancelling frees your spot for someone on the waitlist. To confirm, enter the email address you registered with.</p>
+        <% if (typeof cancelMessage !== 'undefined' && cancelMessage) { %>
+          <div class="alert alert--danger"><%- h.icon('xCircle') %><div><%= cancelMessage %></div></div>
+        <% } %>
+        <form method="post" action="/t/<%= reg.access_token %>/cancel" class="stack" novalidate
+          data-confirm="This will cancel your <%= reg.status === 'waitlisted' ? 'waitlist spot' : 'ticket' %> for <%= reg.event_title %>. You can register again later if spots are available."
+          data-confirm-title="Cancel your registration?" data-confirm-ok="Yes, cancel it">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <%- include('../../../shared/views/partials/field', { name: 'email', label: 'Email address', type: 'email', values: {}, errors: cancelErrors, autocomplete: 'email', inputmode: 'email', required: true }) %>
+          <button class="btn btn--danger-soft" type="submit"><%- h.icon('ban', { size: 16 }) %>Cancel registration</button>
+        </form>
+      </div>
+    </details>
+  <% } else if (reg.status === 'checked_in') { %>
+    <p class="muted small" style="text-align:center;margin-top:16px">Checked-in registrations can’t be cancelled.</p>
+  <% } %>
+</div>

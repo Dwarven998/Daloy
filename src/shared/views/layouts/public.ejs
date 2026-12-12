@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="public">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="public-header">
+    <div class="public-header__inner">
+      <%- include('../partials/brand', { href: '/', sub: '' }) %>
+      <nav class="public-nav" aria-label="Main">
+        <a href="/" <%- currentPath === '/' || currentPath.startsWith('/events') ? 'aria-current="page"' : '' %>><%- h.icon('calendar', { size: 16 }) %><span>Events</span></a>
+        <a href="/tickets/find" <%- currentPath.startsWith('/tickets') || currentPath.startsWith('/t/') ? 'aria-current="page"' : '' %>><%- h.icon('ticket', { size: 16 }) %><span><span class="label-long">Find my ticket</span><span class="label-short">My ticket</span></span></a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="public-main">
+    <%- body %>
+  </main>
+  <footer class="public-footer">
+    <div class="public-footer__inner">
+      <span>All times are in Cebu time (Asia/Manila, UTC+8). Events are free to attend.</span>
+      <span><a href="/staff/login">Staff sign-in</a></span>
+    </div>
+  </footer>
+  <%- include('../partials/toasts') %>
+  <%- include('../partials/confirm-dialog') %>
+</body>
+</html>

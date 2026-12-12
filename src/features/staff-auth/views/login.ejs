@@ -1,0 +1,34 @@
+<div class="auth">
+  <section class="auth__panel" aria-hidden="true">
+    <%- include('../../../shared/views/partials/brand', { href: '/', sub: 'Staff console' }) %>
+    <div>
+      <h2>Run the door with confidence.</h2>
+      <p>Manage events, track registrations live, and check attendees in with a phone camera, all in one place.</p>
+      <ul class="auth__points">
+        <li><%- h.icon('scan') %>Camera QR scanning with manual fallback</li>
+        <li><%- h.icon('users') %>Live capacity, waitlist, and check-in counts</li>
+        <li><%- h.icon('shield') %>Role-based access with a full audit trail</li>
+      </ul>
+    </div>
+    <span class="small">Cebu time · Asia/Manila (UTC+8)</span>
+    <svg class="auth__deco" viewBox="0 0 200 200" fill="none"><rect x="40" y="40" width="80" height="80" rx="18" transform="rotate(45 80 80)" stroke="#0068ff" stroke-opacity=".5" stroke-width="12"/><rect x="90" y="90" width="80" height="80" rx="18" transform="rotate(45 130 130)" stroke="#14a39a" stroke-opacity=".45" stroke-width="12"/></svg>
+  </section>
+  <section class="auth__form">
+    <div class="auth__card">
+      <div>
+        <h1>Staff sign-in</h1>
+        <p class="muted">Organizers and door staff only.</p>
+      </div>
+      <% if (error) { %>
+        <div class="alert alert--danger" role="alert"><%- h.icon('xCircle') %><div><%= error %></div></div>
+      <% } %>
+      <form method="post" action="/staff/login" class="stack" data-loading-form>
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <%- include('../../../shared/views/partials/field', { name: 'username', label: 'Username', values, errors: {}, autocomplete: 'username', required: true, attrs: 'autocapitalize="none" spellcheck="false" autofocus maxlength="64"' }) %>
+        <%- include('../../../shared/views/partials/field', { name: 'password', label: 'Password', type: 'password', values: {}, errors: {}, autocomplete: 'current-password', required: true, attrs: 'maxlength="128"' }) %>
+        <button class="btn btn--primary btn--lg btn--block" type="submit"><span class="spinner" aria-hidden="true"></span>Sign in</button>
+      </form>
+      <a class="small row" href="/" style="gap:6px"><%- h.icon("arrowLeft", { size: 14 }) %>Back to public site</a>
+    </div>
+  </section>
+</div>

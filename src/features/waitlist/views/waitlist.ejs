@@ -1,0 +1,51 @@
+<% const withPeople = queues.filter((q) => q.queue.length); %>
+<div class="page-header">
+  <div>
+    <h1>Waitlist</h1>
+    <p>People waiting for a spot, in the order they joined. Promote the first person when a spot opens.</p>
+  </div>
+</div>
+
+<% if (!withPeople.length) { %>
+  <section class="card">
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('hourglass', { size: 22 }) %></div>
+      <h3>No one is on a waitlist</h3>
+      <p>When an upcoming event fills up, attendees can join its waitlist and they’ll appear here.</p>
+    </div>
+  </section>
+<% } else { %>
+  <div class="grid-2-even">
+    <% withPeople.forEach(function (q) { const e = q.event; %>
+      <section class="card">
+        <div class="card__header">
+          <div style="min-width:0">
+            <h2 class="truncate"><a href="/staff/events/<%= e.id %>?tab=waitlist" style="color:inherit"><%= e.title %></a></h2>
+            <div class="sub"><%= h.formatDate(e.starts_at) %> · <%= e.active_count %> / <%= e.capacity %> registered</div>
+          </div>
+          <%- e.isFull ? h.badge('Full', 'danger') : h.badge(e.spotsLeft + ' spot' + (e.spotsLeft === 1 ? '' : 's') + ' free', 'success') %>
+        </div>
+        <ol class="queue">
+          <% q.queue.forEach(function (w, i) { %>
+            <li>
+              <span class="queue__pos" aria-label="Position <%= w.position %>"><%= w.position %></span>
+              <div class="grow" style="min-width:0">
+                <a href="/staff/registrations/<%= w.id %>" style="font-weight:600;color:var(--text)"><%= w.full_name %></a>
+                <div class="small muted truncate"><%= w.email %> · <%= h.timeAgo(w.waitlisted_at) %></div>
+              </div>
+              <% if (i === 0) { %>
+                <form method="post" action="/staff/events/<%= e.id %>/waitlist/promote" data-confirm="<%= w.full_name %> will get a confirmed ticket and an email with their QR code." data-confirm-title="Promote from waitlist?" data-confirm-ok="Promote" data-confirm-tone="info">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <input type="hidden" name="registration_id" value="<%= w.id %>">
+                  <input type="hidden" name="return_to" value="/staff/waitlist">
+                  <button class="btn btn--primary btn--sm" type="submit" <%= e.isFull ? 'disabled title="No free spots"' : '' %>><%- h.icon('arrowUp', { size: 15 }) %>Promote</button>
+                </form>
+              <% } %>
+            </li>
+          <% }) %>
+        </ol>
+        <% if (e.isFull) { %><div class="card__footer small muted">No spots free. Cancel a registration or raise capacity to promote.</div><% } %>
+      </section>
+    <% }) %>
+  </div>
+<% } %>

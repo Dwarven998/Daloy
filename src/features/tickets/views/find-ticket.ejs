@@ -1,0 +1,25 @@
+<div class="narrow">
+  <div class="page-intro">
+    <div class="icon-badge"><%- h.icon('ticket', { size: 24 }) %></div>
+    <h1>Find my ticket</h1>
+    <p>Enter your ticket code and the email address or mobile number you registered with.</p>
+  </div>
+
+  <div class="card">
+    <div class="card__body">
+      <% if (notFound) { %>
+        <div class="alert alert--danger" role="alert" style="margin-bottom: 16px">
+          <%- h.icon('xCircle') %>
+          <div><span class="alert__title">Ticket not found.</span> Check the code and contact details and try again.</div>
+        </div>
+      <% } %>
+      <form method="post" action="/tickets/find" class="stack" novalidate data-loading-form>
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <%- include('../../../shared/views/partials/field', { name: 'code', label: 'Ticket code', values, errors, placeholder: 'CDM-XXXX-XXXX-XXXX-XXXX', autocomplete: 'off', required: true, hint: 'It’s in your confirmation email and under the QR code.', inputClass: 'input--mono', attrs: 'maxlength="64" autocapitalize="characters" spellcheck="false"' }) %>
+        <%- include('../../../shared/views/partials/field', { name: 'contact', label: 'Email or mobile number', values, errors, placeholder: 'juan@example.com or 09171234567', autocomplete: 'email', required: true, attrs: 'maxlength="254"' }) %>
+        <button class="btn btn--primary btn--lg btn--block" type="submit"><span class="spinner" aria-hidden="true"></span><%- h.icon('search', { size: 16 }) %>Find ticket</button>
+      </form>
+    </div>
+  </div>
+  <p class="muted small" style="text-align:center;margin-top:16px">Lost your code? It was emailed to you when you registered.</p>
+</div>

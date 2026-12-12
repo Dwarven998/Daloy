@@ -1,0 +1,16 @@
+{
+  // Browser scripts: src/**/client/*.ts -> public/js/<same path>.js (loaded as ES modules)
+  "compilerOptions": {
+    "target": "es2020",
+    "lib": ["es2020", "dom", "dom.iterable"],
+    "module": "es2020",
+    "moduleResolution": "bundler",
+    "types": [],
+    "strict": true,
+    "skipLibCheck": true,
+    "rootDir": "src",
+    "outDir": "public/js",
+    "removeComments": false
+  },
+  "include": ["src/**/client/**/*.ts"]
+}

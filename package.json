@@ -1,0 +1,58 @@
+{
+  "name": "eventpass",
+  "version": "1.0.0",
+  "description": "Event registration with QR tickets, waitlist and door check-in",
+  "scripts": {
+    "dev": "tsc -p tsconfig.client.json && tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.client.json",
+    "build:client": "tsc -p tsconfig.client.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json --noEmit",
+    "db:create": "tsx src/shared/db/create-db.ts",
+    "migrate": "tsx src/shared/db/migrate.ts",
+    "seed": "tsx src/scripts/seed.ts",
+    "create-organizer": "tsx src/scripts/create-organizer.ts",
+    "setup": "npm run db:create && npm run migrate && npm run seed",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "postinstall": "tsx src/scripts/vendor.ts",
+    "vercel-build": "npm run build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "express-session": "^1.19.0",
+    "helmet": "^9.0.0",
+    "html5-qrcode": "^2.3.9",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/connect-pg-simple": "^7.0.3",
+    "@types/ejs": "^3.1.5",
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
+  }
+}

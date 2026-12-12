@@ -1,0 +1,65 @@
+<%
+  const tones = { 'checkin.success': 'success', 'checkin.undone': 'warning', 'registration.cancelled': 'danger', 'waitlist.promoted': 'info', 'event.closed': 'danger' };
+  const icons = { 'checkin.success': 'check', 'checkin.undone': 'undo', 'registration.cancelled': 'ban', 'waitlist.promoted': 'arrowUp', 'auth.login': 'lock' };
+  const hasFilter = filters.action || filters.event;
+%>
+<div class="page-header">
+  <div>
+    <h1>Audit log</h1>
+    <p>Who did what and when. Entries can’t be edited or deleted.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form class="toolbar" method="get" action="/staff/audit" data-autosubmit>
+    <label class="sr-only" for="audit-action">Action</label>
+    <select class="select" id="audit-action" name="action">
+      <option value="">All actions</option>
+      <% Object.keys(h.AUDIT_ACTIONS).forEach(function (a) { %><option value="<%= a %>" <%= filters.action === a ? 'selected' : '' %>><%= h.AUDIT_ACTIONS[a] %></option><% }) %>
+    </select>
+    <label class="sr-only" for="audit-event">Event</label>
+    <select class="select" id="audit-event" name="event">
+      <option value="">All events</option>
+      <% events.forEach(function (e) { %><option value="<%= e.id %>" <%= String(filters.event) === String(e.id) ? 'selected' : '' %>><%= e.title %></option><% }) %>
+    </select>
+    <noscript><button class="btn" type="submit">Apply</button></noscript>
+    <div class="toolbar__end"><span class="result-count"><%= h.number(pager.total) %> entr<%= pager.total === 1 ? 'y' : 'ies' %></span></div>
+  </form>
+
+  <% if (!entries.length) { %>
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('log', { size: 22 }) %></div>
+      <h3><%= hasFilter ? 'No matching entries' : 'Nothing logged yet' %></h3>
+      <p><%= hasFilter ? 'Try another action or event.' : 'Staff actions such as check-ins and cancellations are recorded here.' %></p>
+      <% if (hasFilter) { %><a class="btn" href="/staff/audit">Clear filters</a><% } %>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody>
+          <% entries.forEach(function (a) { const tone = tones[a.action] || 'neutral'; %>
+            <tr>
+              <td data-label="When" class="nowrap"><%= h.formatDateTime(a.created_at) %><div class="cell-sub"><%= h.timeAgo(a.created_at) %></div></td>
+              <td data-label="Who" class="td-primary"><%= a.staff_name || a.actor_label %><% if (a.staff_role) { %><div class="cell-sub"><%= h.ROLE[a.staff_role].label %></div><% } %></td>
+              <td data-label="Action"><%- h.badge(h.auditLabel(a.action), tone) %></td>
+              <td data-label="Details">
+                <%= h.auditDescribe(a) %>
+                <% if (a.target_type === 'registration') { %><div class="cell-sub"><a href="/staff/registrations/<%= a.target_id %>">Registration #<%= a.target_id %></a><%= a.event_title ? ' · ' + a.event_title : '' %></div>
+                <% } else if (a.target_type === 'event') { %><div class="cell-sub"><a href="/staff/events/<%= a.target_id %>">Event #<%= a.target_id %></a></div><% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span>Showing <%= pager.from %>–<%= pager.to %> of <%= h.number(pager.total) %></span>
+      <div class="pagination__links">
+        <% const base = { action: filters.action, event: filters.event }; %>
+        <a class="btn btn--sm" href="/staff/audit<%= h.qs(base, { page: pager.page - 1 }) %>" <%- pager.page <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' %>><%- h.icon('chevronLeft', { size: 15 }) %>Previous</a>
+        <a class="btn btn--sm" href="/staff/audit<%= h.qs(base, { page: pager.page + 1 }) %>" <%- pager.page >= pager.pages ? 'aria-disabled="true" tabindex="-1"' : '' %>>Next<%- h.icon('chevronRight', { size: 15 }) %></a>
+      </div>
+    </div>
+  <% } %>
+</section>

@@ -1,0 +1,101 @@
+<div class="page-header">
+  <div>
+    <h1>Events</h1>
+    <p>Create, publish and manage events. Only Published events are visible to attendees.</p>
+  </div>
+  <div class="page-header__actions">
+    <a class="btn btn--primary" href="/staff/events/new"><%- h.icon('plus', { size: 16 }) %>New event</a>
+  </div>
+</div>
+
+<section class="card">
+  <form class="toolbar" method="get" action="/staff/events" role="search" data-autosubmit>
+    <div class="input-group">
+      <%- h.icon('search', { size: 16 }) %>
+      <label class="sr-only" for="ev-q">Search events</label>
+      <input class="input" id="ev-q" type="search" name="q" value="<%= filters.q %>" placeholder="Search by title or venue">
+    </div>
+    <label class="sr-only" for="ev-status">Status</label>
+    <select class="select" id="ev-status" name="status">
+      <option value="">All statuses</option>
+      <% ['draft', 'published', 'closed'].forEach(function (s) { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= h.EVENT_STATUS[s].label %></option><% }) %>
+    </select>
+    <label class="sr-only" for="ev-when">When</label>
+    <select class="select" id="ev-when" name="when">
+      <option value="">Any time</option>
+      <option value="upcoming" <%= filters.when === 'upcoming' ? 'selected' : '' %>>Upcoming</option>
+      <option value="past" <%= filters.when === 'past' ? 'selected' : '' %>>Past</option>
+    </select>
+    <noscript><button class="btn" type="submit">Apply</button></noscript>
+    <div class="toolbar__end"><span class="result-count"><%= events.length %> event<%= events.length === 1 ? '' : 's' %></span></div>
+  </form>
+
+  <% if (!events.length) { %>
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('calendar', { size: 22 }) %></div>
+      <% if (filters.q || filters.status || filters.when) { %>
+        <h3>No events match these filters</h3>
+        <p>Try a different search or clear the filters.</p>
+        <a class="btn" href="/staff/events">Clear filters</a>
+      <% } else { %>
+        <h3>No events yet</h3>
+        <p>Create your first event. It starts as a Draft so you can review it before publishing.</p>
+        <a class="btn btn--primary" href="/staff/events/new"><%- h.icon('plus', { size: 16 }) %>New event</a>
+      <% } %>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead>
+          <tr>
+            <th>Event</th>
+            <th>Date &amp; time</th>
+            <th>Status</th>
+            <th>Registered</th>
+            <th class="num">Waitlist</th>
+            <th class="num">Checked in</th>
+            <th class="cell-actions"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% events.forEach(function (e) { %>
+            <tr class="<%= e.hasEnded ? 'is-muted' : '' %>">
+              <td class="td-primary">
+                <a class="row-link" href="/staff/events/<%= e.id %>"><%= e.title %></a>
+                <div class="cell-sub truncate" style="max-width:320px"><%= e.venue %></div>
+              </td>
+              <td data-label="Date">
+                <div><%= h.formatDate(e.starts_at) %></div>
+                <div class="cell-sub"><%= h.formatTimeRange(e.starts_at, e.ends_at) %></div>
+              </td>
+              <td data-label="Status">
+                <div class="row-wrap">
+                  <%- h.eventStatusBadge(e.status) %>
+                  <% if (e.hasEnded) { %><%- h.badge('Ended', 'neutral') %><% } else if (e.isLive) { %><span class="badge badge--teal"><span class="badge__dot"></span>Live</span><% } %>
+                </div>
+              </td>
+              <td data-label="Registered" style="min-width:150px">
+                <div class="spread small"><span class="num"><strong><%= e.active_count %></strong> / <%= e.capacity %></span><% if (e.isFull) { %><span class="badge badge--danger">Full</span><% } %></div>
+                <div class="meter mt-2 <%= e.isFull ? 'meter--danger' : e.fillPercent >= 85 ? 'meter--warning' : '' %>" aria-hidden="true"><div class="meter__fill" style="width:<%= e.fillPercent %>%"></div></div>
+              </td>
+              <td class="num" data-label="Waitlist"><%= e.waitlisted_count %></td>
+              <td class="num" data-label="Checked in"><%= e.checked_in_count %></td>
+              <td class="cell-actions">
+                <details class="menu" style="display:inline-block">
+                  <summary class="btn btn--ghost btn--icon btn--sm" aria-label="Actions for <%= e.title %>"><%- h.icon('more', { size: 16 }) %></summary>
+                  <div class="menu__panel">
+                    <a class="menu__item" href="/staff/events/<%= e.id %>"><%- h.icon('users', { size: 16 }) %>Attendees</a>
+                    <a class="menu__item" href="/staff/events/<%= e.id %>/edit"><%- h.icon('edit', { size: 16 }) %>Edit event</a>
+                    <a class="menu__item" href="/staff/check-in?event=<%= e.id %>"><%- h.icon('scan', { size: 16 }) %>Open check-in</a>
+                    <a class="menu__item" href="/staff/events/<%= e.id %>/export.csv"><%- h.icon('download', { size: 16 }) %>Export CSV</a>
+                    <% if (e.status === 'published') { %><a class="menu__item" href="/events/<%= e.id %>" target="_blank" rel="noopener"><%- h.icon('externalLink', { size: 16 }) %>View public page</a><% } %>
+                  </div>
+                </details>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>

@@ -1,0 +1,88 @@
+<a class="back-link" href="/"><%- h.icon('arrowLeft', { size: 16 }) %>All events</a>
+
+<div class="detail-grid">
+  <div>
+    <div class="detail-head">
+      <div class="row-wrap">
+        <%- h.availabilityBadge(event) %>
+        <% if (event.isLive) { %><span class="badge badge--teal"><span class="badge__dot"></span>Happening now</span><% } %>
+      </div>
+      <h1><%= event.title %></h1>
+    </div>
+
+    <div class="facts">
+      <div class="fact">
+        <div class="fact__icon"><%- h.icon('calendar') %></div>
+        <div><div class="fact__label">Date</div><div class="fact__value"><%= h.formatLongDate(event.starts_at) %></div></div>
+      </div>
+      <div class="fact">
+        <div class="fact__icon"><%- h.icon('clock') %></div>
+        <div><div class="fact__label">Time (Cebu)</div><div class="fact__value"><%= h.formatTimeRange(event.starts_at, event.ends_at) %></div></div>
+      </div>
+      <div class="fact">
+        <div class="fact__icon fact__icon--teal"><%- h.icon('pin') %></div>
+        <div><div class="fact__label">Venue</div><div class="fact__value"><%= event.venue %></div></div>
+      </div>
+      <div class="fact">
+        <div class="fact__icon fact__icon--teal"><%- h.icon('users') %></div>
+        <div><div class="fact__label">Availability</div><div class="fact__value"><%= h.spotsText(event) %></div></div>
+      </div>
+    </div>
+
+    <h2 class="sr-only">About this event</h2>
+    <% if (event.description) { %>
+      <p class="prose"><%= event.description %></p>
+    <% } else { %>
+      <p class="muted">No description has been added for this event.</p>
+    <% } %>
+  </div>
+
+  <aside class="card register-card" aria-labelledby="register-title">
+    <div class="card__body">
+      <div>
+        <h2 id="register-title"><%= event.hasEnded ? 'This event has ended' : event.isFull ? 'Event is full' : 'Register for free' %></h2>
+        <div class="capacity-line mt-3">
+          <span><%= event.isFull ? 'No spots left' : 'Spots left' %></span>
+          <span><strong><%= event.spotsLeft %></strong> / <%= event.capacity %></span>
+        </div>
+        <div class="meter mt-2 <%= event.isFull ? 'meter--danger' : event.fillPercent >= 85 ? 'meter--warning' : '' %>" role="img" aria-label="<%= event.active_count %> of <%= event.capacity %> spots taken">
+          <div class="meter__fill" style="width: <%= event.fillPercent %>%"></div>
+        </div>
+      </div>
+
+      <% if (notice) { %>
+        <div class="alert alert--<%= notice.tone %>" role="alert">
+          <%- h.icon(notice.tone === 'danger' ? 'xCircle' : 'alert') %>
+          <div><%= notice.text %><% if (notice.link) { %> <a href="<%= notice.link.href %>"><%= notice.link.label %></a><% } %></div>
+        </div>
+      <% } %>
+
+      <% if (event.hasEnded) { %>
+        <div class="alert alert--neutral"><%- h.icon('info') %><div>Registration is closed because this event has ended.</div></div>
+      <% } else if (!event.registrationOpen) { %>
+        <div class="alert alert--neutral"><%- h.icon('info') %><div>Registration for this event is closed.</div></div>
+      <% } else { %>
+        <% if (event.isFull) { %>
+          <div class="alert alert--warning">
+            <%- h.icon('hourglass') %>
+            <div><span class="alert__title">Full.</span> You can still join the waitlist<% if (event.waitlisted_count) { %> (<%= event.waitlisted_count %> already waiting)<% } %>. If a spot opens and you are promoted, we’ll email your confirmed ticket.</div>
+          </div>
+        <% } %>
+        <form method="post" action="/events/<%= event.id %>/register" class="stack" novalidate data-loading-form>
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <%- include('../../../shared/views/partials/field', { name: 'full_name', label: 'Full name', values, errors, autocomplete: 'name', placeholder: 'Juan Dela Cruz', required: true, attrs: 'maxlength="100"' }) %>
+          <%- include('../../../shared/views/partials/field', { name: 'email', label: 'Email address', type: 'email', values, errors, autocomplete: 'email', inputmode: 'email', placeholder: 'juan@example.com', required: true, hint: 'We’ll send your ticket here.', attrs: 'maxlength="254"' }) %>
+          <%- include('../../../shared/views/partials/field', { name: 'mobile', label: 'Mobile number', type: 'tel', values, errors, autocomplete: 'tel-national', inputmode: 'numeric', placeholder: '09171234567', required: true, hint: '11 digits, starting with 09', attrs: 'maxlength="13"' }) %>
+
+          <% if (event.isFull) { %>
+            <button class="btn btn--primary btn--lg btn--block" type="button" disabled aria-disabled="true"><%- h.icon('lock', { size: 16 }) %>Full — registration unavailable</button>
+            <button class="btn btn--warning btn--lg btn--block" type="submit" name="intent" value="waitlist"><span class="spinner" aria-hidden="true"></span><%- h.icon('hourglass', { size: 16 }) %>Join the waitlist</button>
+          <% } else { %>
+            <button class="btn btn--primary btn--lg btn--block" type="submit" name="intent" value="register"><span class="spinner" aria-hidden="true"></span><%- h.icon('ticket', { size: 16 }) %>Register</button>
+          <% } %>
+          <p class="fineprint">One registration per email address. Your details are only used for this event’s check-in.</p>
+        </form>
+      <% } %>
+    </div>
+  </aside>
+</div>

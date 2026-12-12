@@ -1,0 +1,66 @@
+<div class="page-header">
+  <div>
+    <h1>Registrations</h1>
+    <p>Every registration across all events. Search by name, email or ticket code.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form class="toolbar" method="get" action="/staff/registrations" role="search" data-autosubmit>
+    <div class="input-group">
+      <%- h.icon('search', { size: 16 }) %>
+      <label class="sr-only" for="reg-q">Search registrations</label>
+      <input class="input" id="reg-q" type="search" name="q" value="<%= filters.q %>" placeholder="Name, email or ticket code">
+    </div>
+    <label class="sr-only" for="reg-event">Event</label>
+    <select class="select" id="reg-event" name="event">
+      <option value="">All events</option>
+      <% events.forEach(function (e) { %><option value="<%= e.id %>" <%= String(filters.event) === String(e.id) ? 'selected' : '' %>><%= e.title %></option><% }) %>
+    </select>
+    <label class="sr-only" for="reg-status">Status</label>
+    <select class="select" id="reg-status" name="status">
+      <option value="">All statuses</option>
+      <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Registered (confirmed + checked in)</option>
+      <% ['confirmed', 'checked_in', 'waitlisted', 'cancelled'].forEach(function (s) { %><option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= h.REG_STATUS[s].label %></option><% }) %>
+    </select>
+    <noscript><button class="btn" type="submit">Apply</button></noscript>
+    <div class="toolbar__end"><span class="result-count"><%= h.number(pager.total) %> result<%= pager.total === 1 ? '' : 's' %></span></div>
+  </form>
+
+  <% if (!registrations.length) { %>
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('users', { size: 22 }) %></div>
+      <h3><%= filters.q || filters.status || filters.event ? 'No matching registrations' : 'No registrations yet' %></h3>
+      <p><%= filters.q || filters.status || filters.event ? 'Try a different search or clear the filters.' : 'Registrations appear here as attendees sign up.' %></p>
+      <% if (filters.q || filters.status || filters.event) { %><a class="btn" href="/staff/registrations">Clear filters</a><% } %>
+    </div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table table--responsive">
+        <thead><tr><th>Attendee</th><th>Event</th><th>Ticket code</th><th>Registered at</th><th>Status</th></tr></thead>
+        <tbody>
+          <% registrations.forEach(function (r) { %>
+            <tr class="<%= r.status === 'cancelled' ? 'is-muted' : '' %>">
+              <td class="td-primary">
+                <a class="row-link" href="/staff/registrations/<%= r.id %>"><%= r.full_name %></a>
+                <div class="cell-sub"><%= r.email %> · <%= r.mobile %></div>
+              </td>
+              <td data-label="Event"><a href="/staff/events/<%= r.event_id %>" style="color:var(--text)"><%= r.event_title %></a><div class="cell-sub"><%= h.formatDate(r.event_starts_at) %></div></td>
+              <td data-label="Ticket code"><span class="code-chip"><%= r.ticket_code %></span></td>
+              <td data-label="Registered at" class="nowrap"><%= h.formatDateTime(r.registered_at) %></td>
+              <td data-label="Status"><%- h.regStatusBadge(r.status) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span>Showing <%= pager.from %>–<%= pager.to %> of <%= h.number(pager.total) %></span>
+      <div class="pagination__links">
+        <% const base = { q: filters.q, status: filters.status, event: filters.event }; %>
+        <a class="btn btn--sm" href="/staff/registrations<%= h.qs(base, { page: pager.page - 1 }) %>" <%- pager.page <= 1 ? 'aria-disabled="true" tabindex="-1"' : '' %>><%- h.icon('chevronLeft', { size: 15 }) %>Previous</a>
+        <a class="btn btn--sm" href="/staff/registrations<%= h.qs(base, { page: pager.page + 1 }) %>" <%- pager.page >= pager.pages ? 'aria-disabled="true" tabindex="-1"' : '' %>>Next<%- h.icon('chevronRight', { size: 15 }) %></a>
+      </div>
+    </div>
+  <% } %>
+</section>

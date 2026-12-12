@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body class="staff">
+<a class="skip-link" href="#main">Skip to content</a>
+<%
+  const user = currentUser;
+  const isOrg = user && user.role === 'organizer';
+  const is = (prefix, exact) => exact ? currentPath === prefix || currentPath === prefix + '/' : currentPath === prefix || currentPath.startsWith(prefix + '/');
+  const navItem = (href, label, iconName, active) =>
+    `<li><a href="${href}" ${active ? 'aria-current="page"' : ''}>${h.icon(iconName)}<span>${label}</span></a></li>`;
+  // Breadcrumbs: the section from the URL, then the page title on deeper pages.
+  const sections = [
+    ['/staff/events', 'Events'], ['/staff/registrations', 'Registrations'], ['/staff/waitlist', 'Waitlist'],
+    ['/staff/check-in', 'Check-in'], ['/staff/team', 'Staff'], ['/staff/audit', 'Audit log'], ['/staff/settings', 'Settings'],
+  ];
+  let crumbList = typeof crumbs !== 'undefined' ? crumbs : null;
+  if (!crumbList) {
+    const sec = sections.find(([p]) => is(p));
+    crumbList = [{ label: 'Staff', href: isOrg ? '/staff' : '/staff/check-in' }];
+    if (!sec) crumbList.push({ label: typeof title !== 'undefined' ? title : 'Overview' });
+    else {
+      crumbList.push({ label: sec[1], href: sec[0] });
+      if (currentPath.replace(/\/$/, '') !== sec[0] && typeof title !== 'undefined') crumbList.push({ label: title });
+    }
+  }
+%>
+<div class="staff-shell">
+  <aside class="sidebar" id="sidebar" aria-label="Staff navigation">
+    <div class="sidebar__brand"><%- include('../partials/brand', { href: isOrg ? '/staff' : '/staff/check-in', sub: 'Staff console' }) %></div>
+    <% if (isOrg) { %>
+    <div class="sidebar__group">
+      <div class="sidebar__label">Workspace</div>
+      <ul class="nav">
+        <%- navItem('/staff', 'Overview', 'overview', is('/staff', true)) %>
+        <%- navItem('/staff/events', 'Events', 'calendar', is('/staff/events')) %>
+        <%- navItem('/staff/registrations', 'Registrations', 'users', is('/staff/registrations')) %>
+        <%- navItem('/staff/waitlist', 'Waitlist', 'hourglass', is('/staff/waitlist')) %>
+        <%- navItem('/staff/check-in', 'Check-in', 'scan', is('/staff/check-in')) %>
+      </ul>
+    </div>
+    <div class="sidebar__group">
+      <div class="sidebar__label">Administration</div>
+      <ul class="nav">
+        <%- navItem('/staff/team', 'Staff', 'shield', is('/staff/team')) %>
+        <%- navItem('/staff/audit', 'Audit log', 'log', is('/staff/audit')) %>
+      </ul>
+    </div>
+    <% } else { %>
+    <div class="sidebar__group">
+      <div class="sidebar__label">Door</div>
+      <ul class="nav">
+        <%- navItem('/staff/check-in', 'Check-in', 'scan', is('/staff/check-in')) %>
+      </ul>
+    </div>
+    <% } %>
+    <div class="sidebar__group">
+      <ul class="nav">
+        <%- navItem('/staff/settings', 'Settings', 'settings', is('/staff/settings')) %>
+        <li><a href="/" target="_blank" rel="noopener"><%- h.icon('externalLink') %><span>Public site</span></a></li>
+      </ul>
+    </div>
+    <div class="sidebar__foot">
+      <details class="menu">
+        <summary class="profile-btn" aria-label="Account menu">
+          <span class="avatar <%= isOrg ? '' : 'avatar--teal' %>"><%= h.initials(user.name) %></span>
+          <span class="grow">
+            <span class="profile-btn__name truncate" style="display:block"><%= user.name %></span>
+            <span class="profile-btn__role"><%= isOrg ? 'Organizer' : 'Door staff' %> · @<%= user.username %></span>
+          </span>
+          <%- h.icon('chevronDown', { size: 16 }) %>
+        </summary>
+        <div class="menu__panel menu__panel--up" style="width:100%">
+          <a class="menu__item" href="/staff/settings"><%- h.icon('settings', { size: 16 }) %>Account settings</a>
+          <div class="menu__sep"></div>
+          <form method="post" action="/staff/logout">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <button class="menu__item menu__item--danger" type="submit"><%- h.icon('logout', { size: 16 }) %>Sign out</button>
+          </form>
+        </div>
+      </details>
+    </div>
+  </aside>
+  <div class="backdrop" data-nav-close></div>
+
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <button class="btn btn--ghost btn--icon topbar__menu" type="button" data-nav-toggle aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation"><%- h.icon('menu', { size: 20 }) %></button>
+      <nav aria-label="Breadcrumb">
+        <ol class="crumbs">
+          <% crumbList.forEach(function (c, i) { %>
+            <li>
+              <% if (i > 0) { %><%- h.icon('chevronRight', { size: 14 }) %><% } %>
+              <% if (c.href && i < crumbList.length - 1) { %><a href="<%= c.href %>"><%= c.label %></a><% } else { %><span aria-current="page" class="truncate"><%= c.label %></span><% } %>
+            </li>
+          <% }) %>
+        </ol>
+      </nav>
+      <div class="topbar__end">
+        <span class="clock" data-clock title="Cebu time (Asia/Manila)"><%- h.icon('clock', { size: 15 }) %><span data-clock-text><%= h.formatTime(new Date()) %></span> PHT</span>
+        <% if (isOrg && !is('/staff/check-in')) { %>
+          <a class="btn btn--sm" href="/staff/check-in"><%- h.icon('scan', { size: 16 }) %><span>Check-in</span></a>
+        <% } %>
+      </div>
+    </header>
+    <main class="content" id="main">
+      <%- body %>
+    </main>
+  </div>
+</div>
+<%- include('../partials/toasts') %>
+<%- include('../partials/confirm-dialog') %>
+</body>
+</html>

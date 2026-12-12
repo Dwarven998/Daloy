@@ -1,0 +1,17 @@
+<div class="narrow" style="padding: 48px 0">
+  <div class="card">
+    <div class="empty">
+      <div class="empty__icon"><%- h.icon('alert', { size: 22 }) %></div>
+      <h1 style="font-size:1.25rem"><%= typeof heading !== 'undefined' ? heading : 'Something went wrong' %></h1>
+      <p><%= typeof message !== 'undefined' ? message : '' %></p>
+      <div class="row-wrap" style="justify-content:center;margin-top:12px">
+        <% if (currentUser && currentPath.startsWith('/staff')) { %>
+          <a class="btn btn--primary" href="<%= currentUser.role === 'organizer' ? '/staff' : '/staff/check-in' %>">Back to dashboard</a>
+        <% } else { %>
+          <a class="btn btn--primary" href="/">Browse events</a>
+          <a class="btn" href="/tickets/find">Find my ticket</a>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>

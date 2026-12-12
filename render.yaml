@@ -1,0 +1,30 @@
+# Render Blueprint: New > Blueprint > pick this repo, then fill in the prompted values.
+services:
+  - type: web
+    name: eventpass
+    runtime: node
+    plan: free
+    region: singapore
+    # Build tools are devDependencies, which npm skips when NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_SSL
+        value: "true"
+      # sync: false = Render asks for the value; it is never stored in the repo.
+      # APP_URL is optional here: the app falls back to RENDER_EXTERNAL_URL.
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      # Must match Vercel's value when both share a database, or tickets
+      # issued on one site are rejected on the other.
+      - key: TICKET_HMAC_SECRET
+        sync: false
+      - key: EMAIL_TRANSPORT
+        value: ethereal

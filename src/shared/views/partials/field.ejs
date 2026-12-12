@@ -1,0 +1,24 @@
+<%#
+  Reusable form field. Locals: name, label, type, values, errors, hint, placeholder,
+  autocomplete, inputmode, required, attrs (raw string), optional, className
+%>
+<% const fid = 'f-' + name; const err = errors && errors[name]; const val = values && values[name] != null ? values[name] : ''; %>
+<div class="field <%= typeof className !== 'undefined' ? className : '' %>">
+  <label class="field__label" for="<%= fid %>"><%= label %><% if (typeof optional !== 'undefined' && optional) { %> <span class="opt">(optional)</span><% } %></label>
+  <% if (typeof type !== 'undefined' && type === 'textarea') { %>
+    <textarea class="textarea" id="<%= fid %>" name="<%= name %>" <% if (err) { %>aria-invalid="true" aria-describedby="<%= fid %>-err"<% } %> <%- typeof attrs !== 'undefined' ? attrs : '' %>><%= val %></textarea>
+  <% } else { %>
+    <input class="input <%= typeof inputClass !== 'undefined' ? inputClass : '' %>" id="<%= fid %>" name="<%= name %>" type="<%= typeof type !== 'undefined' ? type : 'text' %>" value="<%= val %>"
+      <% if (typeof placeholder !== 'undefined') { %>placeholder="<%= placeholder %>"<% } %>
+      <% if (typeof autocomplete !== 'undefined') { %>autocomplete="<%= autocomplete %>"<% } %>
+      <% if (typeof inputmode !== 'undefined') { %>inputmode="<%= inputmode %>"<% } %>
+      <% if (typeof required !== 'undefined' && required) { %>required<% } %>
+      <% if (err) { %>aria-invalid="true" aria-describedby="<%= fid %>-err"<% } else if (typeof hint !== 'undefined') { %>aria-describedby="<%= fid %>-hint"<% } %>
+      <%- typeof attrs !== 'undefined' ? attrs : '' %>>
+  <% } %>
+  <% if (err) { %>
+    <p class="field__error" id="<%= fid %>-err"><%- h.icon('alert', { size: 15 }) %><span><%= err %></span></p>
+  <% } else if (typeof hint !== 'undefined') { %>
+    <p class="field__hint" id="<%= fid %>-hint"><%= hint %></p>
+  <% } %>
+</div>

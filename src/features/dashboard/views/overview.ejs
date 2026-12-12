@@ -1,0 +1,210 @@
+<%
+  const t = overview.totals;
+  const events = overview.events;
+  const daily = overview.daily;
+  const maxDaily = Math.max(...daily.map((d) => d.count), 0);
+  // Nice axis maximum: 1, 2, 5 × 10^n
+  const niceMax = (() => { if (maxDaily <= 4) return 4; const p = Math.pow(10, Math.floor(Math.log10(maxDaily))); const m = maxDaily / p; return (m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
+  const totalDaily = daily.reduce((s, d) => s + d.count, 0);
+  const feedTone = { 'checkin.success': ['success', 'check'], 'checkin.undone': ['warning', 'undo'], 'registration.cancelled': ['danger', 'ban'], 'waitlist.promoted': ['info', 'arrowUp'], 'event.created': ['info', 'plus'], 'event.updated': ['neutral', 'edit'], 'event.published': ['info', 'eye'], 'event.closed': ['danger', 'lock'] };
+%>
+<div class="page-header">
+  <div>
+    <h1>Good <%= (() => { const hr = Number(h.manilaParts(new Date()).hour); return hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'; })() %>, <%= currentUser.name.split(' ')[0] %></h1>
+    <p><%= h.formatLongDate(new Date()) %> · Here’s what’s happening across your upcoming events.</p>
+  </div>
+  <div class="page-header__actions">
+    <a class="btn" href="/staff/events/new"><%- h.icon('plus', { size: 16 }) %>New event</a>
+    <a class="btn btn--primary" href="/staff/check-in"><%- h.icon('scan', { size: 16 }) %>Open check-in</a>
+  </div>
+</div>
+
+<section class="stats" aria-label="Totals across upcoming events">
+  <div class="stat stat--accent">
+    <span class="stat__label"><%- h.icon('check', { size: 15 }) %>Checked in today</span>
+    <span class="stat__value"><%= h.number(t.checkedInToday) %></span>
+    <span class="stat__meta">Across all events, Cebu time</span>
+  </div>
+  <div class="stat">
+    <span class="stat__label"><%- h.icon('calendar', { size: 15 }) %>Upcoming events</span>
+    <span class="stat__value"><%= events.length %></span>
+    <span class="stat__meta"><%= events.filter((e) => e.isLive).length %> happening now</span>
+  </div>
+  <div class="stat">
+    <span class="stat__label"><%- h.icon('users', { size: 15 }) %>Confirmed</span>
+    <span class="stat__value"><%= h.number(t.active) %> <small>/ <%= h.number(t.capacity) %></small></span>
+    <span class="stat__meta">Incl. checked in · of total capacity</span>
+  </div>
+  <div class="stat">
+    <span class="stat__label"><%- h.icon('hourglass', { size: 15 }) %>Waitlisted</span>
+    <span class="stat__value"><%= h.number(t.waitlisted) %></span>
+    <span class="stat__meta">Not counted toward capacity</span>
+  </div>
+  <div class="stat">
+    <span class="stat__label"><%- h.icon('ban', { size: 15 }) %>Cancelled</span>
+    <span class="stat__value"><%= h.number(t.cancelled) %></span>
+    <span class="stat__meta">Spots released</span>
+  </div>
+  <div class="stat">
+    <span class="stat__label"><%- h.icon('clock', { size: 15 }) %>No-shows</span>
+    <span class="stat__value"><%= t.startedEvents ? h.number(t.noShows) : '—' %></span>
+    <span class="stat__meta"><%= t.startedEvents ? `In ${t.startedEvents} event${t.startedEvents === 1 ? '' : 's'} that started` : 'Shown once an event starts' %></span>
+  </div>
+</section>
+
+<div class="grid-2 section-gap">
+  <section class="card" aria-labelledby="ev-title">
+    <div class="card__header">
+      <div>
+        <h2 id="ev-title">Check-in progress</h2>
+        <div class="sub">Upcoming and in-progress events</div>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span class="legend__item"><span class="legend__swatch sw-1"></span>Checked in</span>
+        <span class="legend__item"><span class="legend__swatch sw-2"></span>Confirmed, not yet in</span>
+        <span class="legend__item"><span class="legend__swatch sw-rest"></span>Open spots</span>
+      </div>
+    </div>
+    <% if (!events.length) { %>
+      <div class="empty">
+        <div class="empty__icon"><%- h.icon('calendar', { size: 22 }) %></div>
+        <h3>No upcoming events</h3>
+        <p>Create an event and publish it to start taking registrations.</p>
+        <a class="btn btn--primary" href="/staff/events/new"><%- h.icon('plus', { size: 16 }) %>New event</a>
+      </div>
+    <% } else { %>
+      <ul class="event-rows">
+        <% events.forEach(function (e) {
+             const cap = e.capacity;
+             const pIn = (e.checked_in_count / cap) * 100, pConf = (e.confirmed_count / cap) * 100, pRest = Math.max(0, 100 - pIn - pConf);
+             const aria = `${e.title}: ${e.checked_in_count} checked in, ${e.confirmed_count} confirmed not yet checked in, ${e.spotsLeft} open spots of ${cap}`; %>
+          <li class="event-row">
+            <div style="min-width:0">
+              <a class="event-row__title truncate" style="display:block" href="/staff/events/<%= e.id %>"><%= e.title %></a>
+              <div class="row-wrap small muted mt-2" style="gap:6px 10px">
+                <span><%= h.formatDate(e.starts_at) %> · <%= h.formatTime(e.starts_at) %></span>
+                <%- h.eventStatusBadge(e.status) %>
+                <% if (e.isLive) { %><span class="badge badge--teal"><span class="badge__dot"></span>Live</span><% } %>
+                <% if (e.isFull) { %><%- h.badge('Full', 'danger') %><% } %>
+              </div>
+            </div>
+            <div>
+              <div class="event-row__nums"><span><strong style="color:var(--text)"><%= e.checked_in_count %></strong> in · <%= e.active_count %> confirmed</span><span><%= e.active_count %> / <%= cap %></span></div>
+              <div class="segbar" role="img" aria-label="<%= aria %>" data-tip="<%= aria %>">
+                <% if (e.checked_in_count) { %><span class="seg-1" style="width:<%= pIn %>%" data-tip="Checked in: <%= e.checked_in_count %>"></span><% } %>
+                <% if (e.confirmed_count) { %><span class="seg-2" style="width:<%= pConf %>%" data-tip="Confirmed, not yet in: <%= e.confirmed_count %>"></span><% } %>
+                <% if (pRest > 0) { %><span class="seg-rest" style="width:<%= pRest %>%" data-tip="Open spots: <%= e.spotsLeft %>"></span><% } %>
+              </div>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+
+  <div class="stack">
+    <section class="card" aria-labelledby="daily-title">
+      <div class="card__header">
+        <div>
+          <h2 id="daily-title">New registrations</h2>
+          <div class="sub">Last 14 days · <%= totalDaily %> total</div>
+        </div>
+      </div>
+      <div class="card__body">
+        <div class="colchart" data-chart style="padding-left:22px">
+          <div class="colchart__plot">
+            <div class="colchart__grid" aria-hidden="true"><span data-v="<%= niceMax %>"></span><span data-v="<%= niceMax / 2 %>"></span><span data-v="0" style="border-top-color:transparent"></span></div>
+            <% daily.forEach(function (d) { const hPct = niceMax ? (d.count / niceMax) * 100 : 0; %>
+              <div class="colchart__col" tabindex="0" style="--h: <%= hPct %>%" data-tip="<%= d.label %>: <%= d.count %> registration<%= d.count === 1 ? '' : 's' %>" aria-label="<%= d.label %>: <%= d.count %> registrations">
+                <% if (d.count === maxDaily && maxDaily > 0) { %><span class="colchart__cap"><%= d.count %></span><% } %>
+                <div class="colchart__bar <%= d.count ? '' : 'is-zero' %>" style="height: <%= hPct %>%"></div>
+              </div>
+            <% }) %>
+          </div>
+          <div class="colchart__axis" aria-hidden="true">
+            <% daily.forEach(function (d, i) { const shown = (daily.length - 1 - i) % 3 === 0; %>
+              <span class="<%= shown ? 'is-shown' : '' %> <%= d.isToday ? 'is-today' : '' %>"><%= d.isToday ? 'Today' : d.label %></span>
+            <% }) %>
+          </div>
+        </div>
+        <details class="mt-3">
+          <summary class="small muted" style="cursor:pointer">Show as table</summary>
+          <table class="table mt-2">
+            <thead><tr><th>Day</th><th class="num">Registrations</th></tr></thead>
+            <tbody><% daily.forEach(function (d) { %><tr><td><%= d.label %></td><td class="num"><%= d.count %></td></tr><% }) %></tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="act-title">
+      <div class="card__header">
+        <h2 id="act-title">Recent activity</h2>
+        <a class="small" href="/staff/audit">View audit log</a>
+      </div>
+      <% if (!activity.length) { %>
+        <div class="empty"><p>No activity yet.</p></div>
+      <% } else { %>
+        <ul class="feed">
+          <% activity.forEach(function (a) { const ft = feedTone[a.action] || ['neutral', 'activity']; %>
+            <li>
+              <span class="feed__icon feed__icon--<%= ft[0] %>"><%- h.icon(ft[1], { size: 15 }) %></span>
+              <div class="grow">
+                <div class="feed__text"><%= h.auditDescribe(a) %></div>
+                <div class="feed__meta"><%= a.actor_label %> · <time datetime="<%= new Date(a.created_at).toISOString() %>" title="<%= h.formatDateTime(a.created_at) %>"><%= h.timeAgo(a.created_at) %></time></div>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+</div>
+
+<section class="card section-gap" aria-labelledby="stats-title">
+  <div class="card__header">
+    <div>
+      <h2 id="stats-title">Event statistics</h2>
+      <div class="sub">Live counts from registrations. No-shows = confirmed but not checked in, shown after an event starts.</div>
+    </div>
+  </div>
+  <% if (!events.length) { %>
+    <div class="empty"><p>No upcoming events.</p></div>
+  <% } else { %>
+  <div class="table-wrap">
+    <table class="table table--responsive">
+      <thead>
+        <tr>
+          <th>Event</th>
+          <th class="num">Capacity</th>
+          <th class="num">Confirmed</th>
+          <th class="num">Waitlisted</th>
+          <th class="num">Cancelled</th>
+          <th class="num">Checked in</th>
+          <th class="num">No-shows</th>
+          <th class="cell-actions"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% events.forEach(function (e) { %>
+          <tr>
+            <td class="td-primary">
+              <a class="row-link" href="/staff/events/<%= e.id %>"><%= e.title %></a>
+              <div class="cell-sub"><%= h.formatDate(e.starts_at) %> · <%= h.formatTimeRange(e.starts_at, e.ends_at) %></div>
+            </td>
+            <td class="num" data-label="Capacity"><%= e.capacity %></td>
+            <td class="num" data-label="Confirmed"><%= e.active_count %></td>
+            <td class="num" data-label="Waitlisted"><%= e.waitlisted_count %></td>
+            <td class="num" data-label="Cancelled"><%= e.cancelled_count %></td>
+            <td class="num" data-label="Checked in"><strong><%= e.checked_in_count %></strong></td>
+            <td class="num" data-label="No-shows"><%= e.noShowCount === null ? '—' : e.noShowCount %></td>
+            <td class="cell-actions">
+              <a class="btn btn--sm" href="/staff/events/<%= e.id %>/export.csv"><%- h.icon('download', { size: 15 }) %>CSV</a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</section>

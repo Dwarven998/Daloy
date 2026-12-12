@@ -1,0 +1,70 @@
+<% const isEdit = Boolean(event); const F = '../../../shared/views/partials/field'; %>
+<div class="page-header">
+  <div>
+    <h1><%= isEdit ? 'Edit event' : 'New event' %></h1>
+    <p><%= isEdit ? event.title : 'Times are in Cebu time (Asia/Manila, UTC+8).' %></p>
+  </div>
+</div>
+
+<form method="post" action="<%= isEdit ? '/staff/events/' + event.id : '/staff/events' %>" novalidate data-loading-form>
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <div class="grid-2">
+    <div class="stack">
+      <% if (formError) { %>
+        <div class="alert alert--danger" role="alert"><%- h.icon('xCircle') %><div><%= formError %></div></div>
+      <% } %>
+      <section class="card">
+        <div class="card__header"><h2>Details</h2></div>
+        <div class="card__body stack">
+          <%- include(F, { name: 'title', label: 'Title', values, errors, required: true, placeholder: 'Cebu Dev Meetup 2026', attrs: 'maxlength="120"' }) %>
+          <%- include(F, { name: 'venue', label: 'Venue', values, errors, required: true, placeholder: 'Ayala Center Cebu, Function Room 2', attrs: 'maxlength="160"' }) %>
+          <%- include(F, { name: 'description', label: 'Description', type: 'textarea', values, errors, optional: true, attrs: 'maxlength="4000" rows="6" placeholder="What attendees can expect, agenda, what to bring…"' }) %>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card__header"><div><h2>Schedule</h2><div class="sub">Cebu time · shown to attendees in 12-hour format</div></div></div>
+        <div class="card__body">
+          <div class="form-grid-3">
+            <%- include(F, { name: 'date', label: 'Date', type: 'date', values, errors, required: true }) %>
+            <%- include(F, { name: 'start_time', label: 'Start time', type: 'time', values, errors, required: true }) %>
+            <%- include(F, { name: 'end_time', label: 'End time', type: 'time', values, errors, required: true, hint: 'Must be after the start time' }) %>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <div class="card__header"><h2>Capacity &amp; visibility</h2></div>
+        <div class="card__body stack">
+          <%- include(F, { name: 'capacity', label: 'Capacity', type: 'number', values, errors, required: true, inputmode: 'numeric', hint: isEdit ? `At least 1, and not below the ${event.active_count} active registrations` : 'At least 1', attrs: 'min="1" max="100000" step="1"' }) %>
+          <fieldset class="field" style="border:0;padding:0;margin:0">
+            <legend class="field__label" style="margin-bottom:6px">Status</legend>
+            <div class="segmented" role="radiogroup">
+              <% ['draft', 'published', 'closed'].forEach(function (s) { %>
+                <label><input type="radio" name="status" value="<%= s %>" <%= values.status === s ? 'checked' : '' %>><span><%= h.EVENT_STATUS[s].label %></span></label>
+              <% }) %>
+            </div>
+            <% if (errors.status) { %><p class="field__error"><%- h.icon('alert', { size: 15 }) %><span><%= errors.status %></span></p><% } %>
+            <ul class="field__hint" style="margin:8px 0 0;padding-left:18px">
+              <li><strong>Draft</strong>: hidden from attendees.</li>
+              <li><strong>Published</strong>: visible and open for registration.</li>
+              <li><strong>Closed</strong>: hidden and no new registrations; check-in still works.</li>
+            </ul>
+          </fieldset>
+        </div>
+      </section>
+      <% if (isEdit) { %>
+        <section class="card card--pad small text-2">
+          <div class="spread"><span class="muted">Registered</span><strong class="num"><%= event.active_count %> / <%= event.capacity %></strong></div>
+          <div class="spread mt-2"><span class="muted">Waitlisted</span><strong class="num"><%= event.waitlisted_count %></strong></div>
+          <div class="spread mt-2"><span class="muted">Ticket prefix</span><span class="mono"><%= event.ticket_prefix %></span></div>
+        </section>
+      <% } %>
+      <div class="form-actions">
+        <a class="btn" href="<%= isEdit ? '/staff/events/' + event.id : '/staff/events' %>">Cancel</a>
+        <button class="btn btn--primary" type="submit"><span class="spinner" aria-hidden="true"></span><%- h.icon('check', { size: 16 }) %><%= isEdit ? 'Save changes' : 'Create event' %></button>
+      </div>
+    </div>
+  </div>
+</form>
