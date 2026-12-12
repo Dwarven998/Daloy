@@ -26,11 +26,12 @@
 |---|---|
 | Current implementation level | **Level 3**: every Level 1, 2 and 3 requirement is implemented |
 | Highest fully completed level | **Level 2**: all Level 2 checks pass. Level 1 has one check that is waiting on a test with a real phone (see below). |
-| Acceptance checks **passed** | **38** of 42 |
+| Live site | https://daloy-ecru.vercel.app (Vercel + Supabase) |
+| Acceptance checks **passed** | **39** of 42 |
 | Acceptance checks **failed** | **0** |
-| Acceptance checks **not yet tested** | **4**: scanning with a phone's QR app, scanning a physical phone with the camera, HTTPS deployment, camera on the deployed site |
+| Acceptance checks **not yet tested** | **3**: scanning with a phone's QR app, scanning a physical phone with the camera, camera on the deployed site |
 
-**Level 3 is not complete** until the app is deployed over HTTPS and the camera is tested on a real phone. Section 12 covers deployment.
+**Level 3 is not complete** until the camera is tested on a real phone using the deployed site.
 
 ## 3. Technology Stack
 
@@ -320,8 +321,8 @@ Schema: [db/migrations/001_initial_schema.sql](db/migrations/001_initial_schema.
 - [x] Email contains the QR code or ticket link. *(auto: both, as an inline PNG attachment and the `/t/<token>` link)*
 - [x] Door Staff cannot create or edit events. *(auto: pages and POSTs refused with 403)*
 - [x] Organizer can create and edit events. *(auto)*
-- [ ] Application is accessible online through HTTPS. *(**Not deployed yet**; see section 12)*
-- [ ] Camera functionality works on the deployed mobile application. *(**Not tested**: needs deployment)*
+- [x] Application is accessible online through HTTPS. *(live: registration, waitlist, ticket QR, sign-in and check-in tested on https://daloy-ecru.vercel.app)*
+- [ ] Camera functionality works on the deployed mobile application. *(**Not tested**: needs a real phone)*
 
 ### Additional checks run
 - Check-in on a day other than the event day is refused ("Not the event day"). *(auto)*
@@ -436,7 +437,7 @@ Both hosts run the same app against one Supabase database. Use the **same `TICKE
 
 ## 13. Known Limitations
 
-- **Not deployed yet.** The Vercel function was built and run locally with the Vercel CLI, and the Render build and start commands were run locally, but neither has been tried on the real host. The two HTTPS checks and both real-phone checks are untested.
+- **Render is not deployed yet.** Its build and start commands were only run locally. The three checks that need a real phone are also untested.
 - **Rate limits are stored in memory per instance.** On serverless or multiple instances each instance counts separately, so limits are looser than configured. A shared store such as Redis would make them exact.
 - **Check-in counter** updates by polling every 5 s, not over websockets. A device's own scans update immediately.
 - **Ethereal** (default transport) creates a new throwaway inbox each time the server starts; its login is printed to the server console. Use a fixed SMTP account in production. Messages go to the sandbox only and are never delivered to real addresses.
