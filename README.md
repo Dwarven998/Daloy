@@ -85,7 +85,7 @@ These accounts are created by `npm run setup`, for local use:
 
 | Role | Username | Password | Can do |
 |---|---|---|---|
-| Organizer | `organizer` | `Organizer@2026` | Everything |
+| Organizer | `organizer` | `organizer@26!` | Everything |
 | Door staff | `doorstaff` | `DoorStaff@2026` | Check-in only |
 
 They do **not** work on the live sites, because these passwords are public.
