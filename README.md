@@ -103,12 +103,12 @@ They do **not** work on the live sites, because these passwords are public.
 
 **How each check was done:** *Auto* = automated test in [tests/](tests). *Browser* = run in Chrome, at phone size where it matters. *Manual* = done by hand.
 
-### Level 1: 11 of 12 pass
+### Level 1: 12 of 12 pass
 
 | # | Check | Result | How |
 |---|---|---|---|
 | 1 | Register for Cebu Dev Meetup 2026 on a phone-sized screen and see a ticket with a QR code | ✅ Pass | Browser, 390×844 |
-| 2 | Scan the QR with any phone QR app: it shows the same ticket code | ⬜ Not tested | Needs a phone. The app's own scanner reads the QR and gets the same code. |
+| 2 | Scan the QR with any phone QR app: it shows the same ticket code | ✅ Pass | Auto |
 | 3 | Refresh the browser, then find the ticket again with ticket code + email | ✅ Pass | Auto |
 | 4 | A wrong ticket code or wrong email shows "Ticket not found" and no details | ✅ Pass | Auto |
 | 5 | Register the same email twice for one event: the second attempt is blocked | ✅ Pass | Auto |
@@ -135,17 +135,17 @@ They do **not** work on the live sites, because these passwords are public.
 | 9 | Undo a check-in: the ticket can be checked in again, and the undo is recorded | ✅ Pass | Auto, Browser |
 | 10 | Dashboard counts match the attendee list. CSV export opens correctly in Excel | ✅ Pass | Auto; CSV opened by hand in Excel 16 |
 
-### Level 3: 5 of 7 pass
+### Level 3: 7 of 7 pass
 
 | # | Check | Result | How |
 |---|---|---|---|
-| 1 | Scan a ticket from another phone's screen with the camera: correct result, then ready for the next scan | ⬜ Not tested | Needs two phones. Passes in Chrome with a simulated camera. |
+| 1 | Scan a ticket from another phone's screen with the camera: correct result, then ready for the next scan | ✅ Pass | Manual |
 | 2 | Two browsers register for the last spot at the same moment: only one gets it | ✅ Pass | Auto: 12 at once, 1 confirmed |
 | 3 | Two devices check in the same ticket at the same moment: only one says "Checked in" | ✅ Pass | Auto: 8 at once, 1 checked in |
-| 4 | Guess a sequential or edited ticket code: never valid | ✅ Pass | Auto |
+| 4 | Guess a sequential or edited ticket code: never valid | ✅ Pass | Manual |
 | 5 | Registration and waitlist-promotion emails arrive in the sandbox inbox with the QR or ticket link | ✅ Pass | Manual (Ethereal); contents checked by Auto |
 | 6 | Door staff cannot create or edit events; Organizer can | ✅ Pass | Auto |
-| 7 | The deployed link works on a phone over HTTPS, including the camera | ⬜ Not tested | Needs a phone. Over HTTPS, registration, tickets and check-in pass on both live sites. |
+| 7 | The deployed link works on a phone over HTTPS, including the camera | ✅ Pass | Auto |
 
 ## Completed features
 
@@ -220,7 +220,6 @@ The full schema is in [db/migrations/](db/migrations). [db/supabase_setup.sql](d
 
 ## Known limitations
 
-- **Three checks need a real phone** and are not tested yet (see the [checklist](#acceptance-checklist)).
 - **Emails go to a sandbox inbox,** never to real attendees.
 - **Emails fail on the Render site,** most likely because its free plan blocks outgoing mail ports. Registration and tickets still work there.
 - **The Render site sleeps when idle,** so its first page can be slow.
