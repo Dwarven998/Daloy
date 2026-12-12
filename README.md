@@ -1,497 +1,238 @@
-# EventPass — Event Registration & QR Check-in
+# EventPass: Event Registration with QR Check-in
 
-## 1. Project Overview
-
-**EventPass** is a web app for running free community events in Cebu. Attendees browse events, register, and get a QR ticket. Staff at the door scan tickets with a phone or laptop camera.
-
-**Core capabilities**
-
-- Public event listing and event details with live spot counts ("12 of 30 spots left")
-- Registration with server-side validation, duplicate protection and capacity re-checks
-- Private ticket page with a QR code, a downloadable QR PNG and print support
-- Ticket lookup by ticket code + email or mobile
-- Self-service cancellation
-- Waitlist with real queue positions; organizers promote the first person in line
-- Staff console with two roles, Organizer and Door staff
-- Event management: Draft / Published / Closed
-- Attendee lists, CSV export, dashboard, audit log
-- Check-in by camera (html5-qrcode) or manual entry, with large colour + text + icon results, a live counter and undo
-- Protection against races on the last spot and on double scans
-- Signed ticket codes and rate limiting
-- Email confirmations through a sandbox inbox (Ethereal)
-
-## 2. Development Status
+A web app for free community events in Cebu. Attendees register and get a QR ticket, and door staff check them in by scanning it with a phone or laptop camera.
 
 | | |
 |---|---|
-| Current implementation level | **Level 3**: every Level 1, 2 and 3 requirement is implemented |
-| Highest fully completed level | **Level 2**: all Level 2 checks pass. Level 1 has one check that is waiting on a test with a real phone (see below). |
-| Live sites | https://daloy-ecru.vercel.app (Vercel) and https://eventpass-hl0i.onrender.com (Render), sharing one Supabase database |
-| Acceptance checks **passed** | **39** of 42 |
-| Acceptance checks **failed** | **0** |
-| Acceptance checks **not yet tested** | **3**: scanning with a phone's QR app, scanning a physical phone with the camera, camera on the deployed site |
+| **Level** | **Level 3**: all 17 features are built, including all 6 Level 3 items |
+| **Acceptance checks** | **26 of 29 pass**, 0 fail, 3 still need a test with a real phone |
+| **Live app** | https://daloy-ecru.vercel.app (main) · https://eventpass-hl0i.onrender.com (backup) |
+| **Stack** | TypeScript, Node.js, Express, EJS, PostgreSQL |
 
-**Level 3 is not complete** until the camera is tested on a real phone using the deployed site.
-
-## 3. Technology Stack
-
-| Area | Technology |
+| Ticket on a phone | Camera check-in |
 |---|---|
-| Language | TypeScript 6 (server, scripts, tests and browser scripts) |
-| Frontend | Server-rendered EJS 7 views; plain CSS design system (`public/css/app.css`); small TypeScript browser modules (`src/**/client/*.ts` compiled to `public/js`) |
-| Backend | Node.js 24, Express 5, organized as vertical slices (`src/features/*`) |
-| Database | PostgreSQL 14+ (developed on 18.6) |
-| ORM | None. Raw **parameterized** SQL through `pg`, wrapped in small `query` / `transaction` helpers |
-| Authentication | `express-session` with a Postgres session store (`connect-pg-simple`); `bcryptjs` hashing (12 rounds); CSRF tokens on all forms |
-| QR generation | `qrcode` (inline SVG on the ticket page, PNG for download and email) |
-| QR scanning | `html5-qrcode` 2.3.9, served from our own origin |
-| Email | `nodemailer`: Ethereal sandbox (default), any SMTP server, an in-memory capture transport (tests), or disabled |
-| Security | `helmet` (strict CSP: `script-src 'self'`), `express-rate-limit`, HMAC-signed ticket codes |
-| Fonts | Inter and Poppins, self-hosted from `@fontsource` packages |
-| Deployment | Vercel (serverless function in `api/index.ts`) and Render (`render.yaml`), with Supabase Postgres |
-| Tests | `node:test` run via `tsx`, plus `supertest` |
+| <img src="docs/screenshots/ticket-phone.png" alt="Ticket page with QR code on a phone-sized screen" width="240"> | <img src="docs/screenshots/check-in.png" alt="Check-in screen showing a green Checked in result" width="520"> |
 
-## 4. Prerequisites
+**Contents:** [Level reached](#level-reached) · [Setup](#setup) · [Demo logins and seed data](#demo-logins-and-seed-data) · [Acceptance checklist](#acceptance-checklist) · [Features](#completed-features) · [Data model](#data-model) · [Races and ticket security](#race-conditions-and-ticket-security) · [Limitations](#known-limitations) · [Tests](#tests)
 
-- **Node.js 20.19+** (developed on 24.11)
-- **npm 10+**
-- **PostgreSQL 14+** running locally, or a hosted Postgres URL
-- A modern browser. Camera scanning needs **HTTPS or `localhost`**.
+## Level reached
 
-## 5. Installation and Setup
+| Level | Built | Checks passed | Still to test |
+|---|---|---|---|
+| Level 1: Core | 6 of 6 features | 11 of 12 | Scanning the QR with a phone QR app |
+| Level 2: Intermediate | 5 of 5 features | 10 of 10 | None |
+| Level 3: Advanced | 6 of 6 items | 5 of 7 | Scanning another phone's screen; camera on a phone using the live site |
+
+A level counts as passed only when every one of its checks passes. The three open checks need a physical phone, so they are marked "Not tested" instead of "Pass".
+
+## Setup
+
+**You need:** [Node.js](https://nodejs.org) 20.19 or newer, and [PostgreSQL](https://www.postgresql.org/download/) 14 or newer, running.
+
+**1. Get the code and install it**
 
 ```bash
-# 1. Clone the repository
-git clone <your-repo-url> eventpass
-# 2. Navigate to the project
-cd eventpass
-# 3. Install dependencies (postinstall copies the scanner library and fonts into public/vendor)
+git clone https://github.com/Dwarven998/Daloy.git
+cd Daloy
 npm install
-# 4. Configure environment variables
-cp .env.example .env        # then edit .env: DATABASE_URL password, SESSION_SECRET, TICKET_HMAC_SECRET
-# 5. Create the databases (app + test) named in DATABASE_URL / TEST_DATABASE_URL
-npm run db:create
-# 6. Run migrations
-npm run migrate
-# 7. Load seed data (prints demo logins and sample ticket codes)
-npm run seed                # `npm run seed -- --reset` wipes and re-seeds
-# 8 + 9. Start the app (the backend renders the frontend; this also compiles the browser scripts)
-npm run dev
-# 10. Open the application
-#     Attendee site: http://localhost:3000/
-#     Staff console: http://localhost:3000/staff/login
 ```
 
-Steps 5–7 can be run in one go with `npm run setup`.
+**2. Create your `.env` file**
 
-For a production build: `npm run build && npm start` (runs `dist/server.js`).
+```bash
+cp .env.example .env
+```
 
-There is no separate frontend server. Express renders every page, and `npm run dev` / `npm run build` compile the browser TypeScript into `public/js`.
+Open `.env` and replace every `CHANGE_ME`:
 
-## 6. Environment Variables
+| Variable | What to put |
+|---|---|
+| `DATABASE_URL` and `TEST_DATABASE_URL` | Your PostgreSQL password, in both lines |
+| `SESSION_SECRET` and `TICKET_HMAC_SECRET` | Any two long random strings |
 
-All variables are listed in [.env.example](.env.example) with placeholder values.
+**3. Create the databases, tables and demo data**
 
-| Variable | Required | Description |
-|---|---|---|
-| `NODE_ENV` | yes | `development`, `production` or `test` |
-| `PORT` | no | HTTP port (default 3000) |
-| `APP_URL` | no on Vercel/Render | Public base URL used in ticket links and emails, e.g. `https://eventpass.example.com` |
-| `DATABASE_URL` | yes | Postgres connection string |
-| `TEST_DATABASE_URL` | for tests | Separate database, wiped by the test suite |
-| `DATABASE_SSL` | no | `true` for hosted databases that need TLS, if `sslmode=require` isn't already in the URL |
-| `SESSION_SECRET` | yes in production | Long random string that signs session cookies |
-| `TICKET_HMAC_SECRET` | yes in production | Long random string that signs ticket codes. **Changing it invalidates every issued ticket.** |
-| `EMAIL_TRANSPORT` | no | `ethereal` (default; creates a throwaway sandbox inbox), `smtp`, `capture` (tests) or `disabled` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | when `smtp` | SMTP server, e.g. a fixed Ethereal or Mailtrap sandbox account |
-| `MAIL_FROM` | no | Sender, e.g. `EventPass <no-reply@eventpass.local>` |
-| `ALLOW_DEMO_SEED` | no | Must be `true` to run the seed script when `NODE_ENV=production` |
+```bash
+npm run setup
+```
 
-To generate a secret: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+This prints the demo logins and some sample ticket codes.
 
-In production the app refuses to start without `SESSION_SECRET` and `TICKET_HMAC_SECRET`. The fallback values only exist for local development and tests.
+**4. Start the app**
 
-## 7. Demo Accounts
+```bash
+npm run dev
+```
 
-Created by `npm run seed`:
+- Attendee site: http://localhost:3000
+- Staff sign-in: http://localhost:3000/staff/login
+
+### Other commands
+
+| Command | What it does |
+|---|---|
+| `npm run seed -- --reset` | **Deletes all data** and loads fresh demo data. Run it again on the day you test: the demo events are dated from the day you seed, and check-in only works on the event day. |
+| `npm test` | Runs the 44 automated tests (wipes `TEST_DATABASE_URL` only) |
+| `npm run typecheck` | Checks the TypeScript |
+| `npm run build` then `npm start` | Runs the production build |
+| `npm run migrate` | Applies new database migrations |
+
+Every setting is explained in [.env.example](.env.example). To put the app online, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Demo logins and seed data
+
+These accounts are created by `npm run setup`, for local use:
 
 | Role | Username | Password | Can do |
 |---|---|---|---|
-| Organizer | `organizer` | `Organizer@2026` | Everything: events, registrations, waitlist, check-in, staff, audit log |
-| Door staff | `doorstaff` | `DoorStaff@2026` | Check-in (with undo) and their own settings |
+| Organizer | `organizer` | `Organizer@2026` | Everything |
+| Door staff | `doorstaff` | `DoorStaff@2026` | Check-in only |
 
-**Seeded events** (dates are relative to the day you run the seed, in Cebu time):
+They do **not** work on the live sites, because these passwords are public.
 
-| Event | When | Capacity | State |
-|---|---|---|---|
-| Cebu Dev Meetup 2026 (Ayala Center Cebu, Function Room 2) | today 9:00 AM – 11:30 PM | 30 | Published; 11 registered, 4 checked in, 1 cancelled |
-| Cebu Startup Pitch Night | today 5:00 PM – 11:30 PM | 8 | Published, **Full**, 3 waitlisted, 1 cancelled |
-| UX Writing Workshop | today + 5 days | 25 | Published (check-in refused: not the event day) |
-| Cloud Native Cebu | today + 20 days | 120 | Draft (hidden from attendees) |
-| Odoo ERP Bootcamp | today + 10 days | 20 | Closed |
-| Cebu Hack Night | 7 days ago | 15 | Published, shown as Ended; has no-shows |
-
-The seed script prints sample ticket codes and private ticket links for confirmed, checked-in, cancelled and waitlisted tickets. Seeded attendees use `@example.com` addresses.
-
-## 8. Database Structure
-
-Schema: [db/migrations/001_initial_schema.sql](db/migrations/001_initial_schema.sql). Migrations are tracked in `schema_migrations`.
-
-**`staff_users`**
-- Columns: `id`, `name`, `username`, `password_hash`, `role` (`organizer` | `door_staff`), `is_active`, `last_login_at`, timestamps
-- Unique index on `lower(username)`
-
-**`events`**
-- Columns: `id`, `title`, `description`, `venue`, `starts_at`, `ends_at` (`timestamptz`), `capacity`, `status` (`draft` | `published` | `closed`), `ticket_prefix`, `created_by` / `updated_by` → `staff_users`
-- Checks: `ends_at > starts_at`, `capacity BETWEEN 1 AND 100000`, prefix `^[A-Z]{2,4}$`
-- Index on `(status, starts_at)`
-
-**`registrations`**
-- Columns:
-  - `id`, `event_id` → `events` (`ON DELETE RESTRICT`)
-  - `full_name`, `email`, `mobile` (check `^09\d{9}$`)
-  - `ticket_code` (unique), `access_token` (unique; the secret for the private ticket link)
-  - `status` (`confirmed` | `checked_in` | `waitlisted` | `cancelled`), `registered_at`
-  - `waitlisted_at`, `promoted_at` / `promoted_by`
-  - `checked_in_at` / `checked_in_by`
-  - `cancelled_at` / `cancelled_by` / `cancelled_by_attendee`
-  - `last_undo_at` / `last_undo_by`
-- Consistency checks:
-  - `checked_in` ⇔ `checked_in_at` is set
-  - `cancelled` ⇒ `cancelled_at` is set
-  - `waitlisted` ⇒ `waitlisted_at` is set
-- **Partial unique index** `registrations_one_active_per_email` on `(event_id, lower(email)) WHERE status <> 'cancelled'`: one active registration per email per event, while cancelled rows don't block re-registering
-- Indexes: `(event_id, status)`, waitlist order `(event_id, waitlisted_at, id) WHERE status = 'waitlisted'`, `registered_at`
-
-**`audit_logs`**
-- Columns: `id`, `staff_user_id` → `staff_users` (null for attendee self-service), `actor_label`, `action`, `target_type`, `target_id`, `event_id`, `details` (jsonb), `created_at`
-- Indexes on time, action and event
-- Append-only: the app never updates or deletes rows
-
-**`email_logs`**
-- Every email attempt with its real result: `sent` | `failed` | `skipped`, plus the error and the sandbox preview URL
-
-**`session`**
-- Server-side sessions (connect-pg-simple)
-
-| Status | Counts toward capacity | Scan result |
+| Seeded event | When | Use it to test |
 |---|---|---|
-| Confirmed | Yes | **Checked in** (green) when scanned on the event day |
-| Checked in | Yes | **Already checked in** + original time (yellow) |
-| Waitlisted | No | **On waitlist — not confirmed** (red) |
-| Cancelled | No | **Cancelled** (red) |
-| Unknown / forged / other event | No | **Invalid ticket** (red) |
+| Cebu Dev Meetup 2026 (capacity 30) | Today | Registering and check-in |
+| Cebu Startup Pitch Night (capacity 8) | Today | **Full** event, waitlist, promotion |
+| UX Writing Workshop | In 5 days | Check-in refused on the wrong day |
+| Cloud Native Cebu | In 20 days | Draft, hidden from attendees |
+| Odoo ERP Bootcamp | In 10 days | Closed to registration |
+| Cebu Hack Night | 7 days ago | Ended event with no-shows |
 
-## 9. Features by Level
+## Acceptance checklist
 
-### Level 1: Core
-- **Event listing and details**
-  - Upcoming published events with date, 12-hour times, venue and "N of M spots left"
-  - Past events listed separately and marked **Ended**
-  - Full events show **Full** and disable registration
-- **Registration**
-  - Required name, email and PH mobile (exactly 11 digits starting with 09; `+63`, spaces and dashes are normalised)
-  - Field-level errors
-  - Duplicate-email check, plus a database unique index as a backstop
-  - Capacity re-checked inside a locked transaction
-- **Ticket and QR**
-  - Private ticket page at `/t/<token>`: event, date, time, venue, attendee, ticket code, QR (ticket code only)
-  - Save-as-PNG, print and copy-code buttons; mobile layout
-- **Ticket lookup**
-  - `/tickets/find` with ticket code + email or mobile
-  - Every mismatch gets the same "Ticket not found" message
-- **Staff authentication**
-  - Bcrypt hashes; session regenerated on sign-in; user reloaded from the database on every request, so deactivation takes effect immediately
-  - Every `/staff` route is guarded on the server
-- **Check-in**
-  - Choose an event; manual code entry
-  - Green / yellow / red results with icon and text
-  - Ticket must belong to the selected event, be Confirmed, and it must be the event day in Cebu
-  - Timestamp and staff member are saved
-- **Attendee list** per event
-  - Name, email, mobile, ticket code, registration time, status
-  - Registered / capacity and checked in / registered
-  - Search by name, email or code; status filter
+**How each check was done:** *Auto* = automated test in [tests/](tests). *Browser* = run in Chrome, at phone size where it matters. *Manual* = done by hand.
 
-### Level 2: Intermediate
-- **Event management** (Organizer)
-  - Create and edit title, description, venue, date, start and end time, capacity, status
-  - Publish / Close actions
-  - Validation: end after start, capacity ≥ 1, capacity not below active registrations (checked under a row lock)
-- **Waitlist**
-  - Join when full; the real position is shown (#n)
-  - Waitlisted tickets have no QR and don't count toward capacity
-  - Waitlist page plus per-event queue; organizers can promote only the first person, and only when a spot is free
-  - Promotion confirms the ticket and emails it
-- **Cancellation**
-  - Attendees cancel from their ticket page by confirming their email
-  - Staff cancel from the attendee list or the registration page
-  - Checked-in tickets can't be cancelled
-  - Cancelled tickets scan as **Cancelled** and don't block re-registering
-- **Dashboard**
-  - Totals and per-event capacity / confirmed / waitlisted / cancelled / checked-in / no-shows
-  - No-shows appear only after the event starts
-  - Check-in progress bars, a 14-day registrations chart (with a table view), recent activity
-  - Live counter on the check-in screen (polls every 5 s and updates immediately after a scan)
-- **CSV export** per event
-  - UTF-8 with BOM and CRLF, so Excel reads accents correctly
-  - Mobile numbers kept as text so the leading 0 survives
-  - Formula-injection guard
-  - 12-hour Cebu times
-- **Undo check-in**
-  - Available from the check-in screen, the attendee list and the registration page
-  - Returns the ticket to Confirmed, records who and when (row + audit log with the original check-in), and the ticket can be checked in again
+### Level 1: 11 of 12 pass
 
-### Level 3: Advanced
-- **Camera scanning**
-  - html5-qrcode with the back camera; clear permission, no-camera, camera-busy and not-HTTPS messages
-  - Result shown for about 2 s with a countdown bar, then the scanner resumes
-  - The same QR is ignored for 3.5 s, so a ticket held in view isn't re-submitted every frame
-  - Manual entry always available; camera stops when you leave the page or hide the tab
-- **Race-condition protection**: see section 11
-- **Secure QR content**
-  - Code is `PREFIX-XXXX-XXXX-XXXX-CCCC`: 60 random bits plus a 20-bit HMAC-SHA256 check
-  - Forged, edited or sequential codes are rejected before any database lookup
-  - The QR holds only the code, never personal data
-  - The private ticket link uses a separate 192-bit random token
-  - Rate limits on lookup, registration, cancellation, staff sign-in and check-in
-- **Email**
-  - Registration confirmation (QR image inline plus ticket link), waitlist confirmation (no QR), and promotion notice (QR plus link)
-  - Credentials only in environment variables
-  - Failures are logged as `failed`, and the UI never claims an email was sent when it wasn't
-- **Roles and audit log**
-  - Organizer and Door staff, enforced on the server; navigation hides what a role can't use
-  - Audit log records:
-    - event created / edited (with changed fields) / published / closed
-    - registration cancelled (staff or attendee)
-    - waitlist promotion
-    - check-in and undo check-in
-    - staff created / updated / password reset
-    - sign-in
-  - Each entry stores who, what, target, event and time
-  - Organizers can filter the log by action and event
-- **Deployment**: Vercel configuration and instructions are included (section 12). **Not yet deployed.**
+| # | Check | Result | How |
+|---|---|---|---|
+| 1 | Register for Cebu Dev Meetup 2026 on a phone-sized screen and see a ticket with a QR code | ✅ Pass | Browser, 390×844 |
+| 2 | Scan the QR with any phone QR app: it shows the same ticket code | ⬜ Not tested | Needs a phone. The app's own scanner reads the QR and gets the same code. |
+| 3 | Refresh the browser, then find the ticket again with ticket code + email | ✅ Pass | Auto |
+| 4 | A wrong ticket code or wrong email shows "Ticket not found" and no details | ✅ Pass | Auto |
+| 5 | Register the same email twice for one event: the second attempt is blocked | ✅ Pass | Auto |
+| 6 | Submit a bad email and a 10-digit mobile number: both show errors | ✅ Pass | Auto, Browser |
+| 7 | Open the seeded full event: it shows "Full" and the Register button is disabled | ✅ Pass | Browser |
+| 8 | Open a staff page while signed out: you are sent to the sign-in page | ✅ Pass | Auto |
+| 9 | Check in a valid ticket: green "Checked in" with the name | ✅ Pass | Auto, Browser |
+| 10 | Check in the same ticket again: yellow "Already checked in" with the first time | ✅ Pass | Auto, Browser |
+| 11 | Enter a made-up code, and a real code from a different event: both show "Invalid ticket" | ✅ Pass | Auto, Browser |
+| 12 | The attendee list shows correct registered and checked-in totals | ✅ Pass | Auto |
 
-## 10. Acceptance Checklist
+### Level 2: 10 of 10 pass
 
-`[x]` = passed and verified. `[ ]` = not yet tested (no check has failed). "How verified" says what was actually run: **auto** = automated test in `tests/`, **browser** = Chrome driven by Playwright, **manual** = run by hand.
+| # | Check | Result | How |
+|---|---|---|---|
+| 1 | Create a Draft event: attendees cannot see it. Publish it: it appears | ✅ Pass | Auto |
+| 2 | Try to save an event whose end time is before its start time: blocked | ✅ Pass | Auto |
+| 3 | Try to lower capacity below the number registered: blocked with a message | ✅ Pass | Auto |
+| 4 | Fill an event, then join the waitlist and see your position | ✅ Pass | Auto, Browser |
+| 5 | Scan a waitlisted ticket: "On waitlist — not confirmed" | ✅ Pass | Auto |
+| 6 | Cancel one confirmed registration: spots left goes up by 1; scanning it shows "Cancelled" | ✅ Pass | Auto |
+| 7 | Promote the first waitlisted person: they now check in successfully | ✅ Pass | Auto |
+| 8 | Try to cancel a checked-in registration: blocked | ✅ Pass | Auto |
+| 9 | Undo a check-in: the ticket can be checked in again, and the undo is recorded | ✅ Pass | Auto, Browser |
+| 10 | Dashboard counts match the attendee list. CSV export opens correctly in Excel | ✅ Pass | Auto; CSV opened by hand in Excel 16 |
 
-### Level 1
-- [x] Register for Cebu Dev Meetup 2026 on a phone-sized screen and see a ticket with a QR code. *(browser: 390×844 viewport, registered through the form, ticket page shows status, QR and code)*
-- [ ] Scan the QR with any phone QR app and confirm it shows the same ticket code. *(**Not tested with a phone app.** The ticket's QR was decoded successfully by the ZXing-based scanner in Chrome and returned the exact ticket code.)*
-- [x] Refresh the browser and retrieve the ticket using ticket code + email. *(auto)*
-- [x] Wrong ticket code or wrong email shows "Ticket not found" without details. *(auto: identical response for both)*
-- [x] Duplicate registration using the same email is blocked. *(auto, including different letter case and 5 simultaneous submissions)*
-- [x] Invalid email and 10-digit mobile number both show validation errors. *(browser + auto)*
-- [x] Seeded full event shows "Full" and disables registration. *(browser: Cebu Startup Pitch Night)*
-- [x] Opening a staff page while signed out redirects to staff sign-in. *(auto)*
-- [x] Valid ticket produces green "Checked in" with attendee name. *(browser camera + auto)*
-- [x] Scanning the same ticket again produces yellow "Already checked in" with the original time. *(browser camera + auto)*
-- [x] Made-up ticket code produces "Invalid ticket." *(browser + auto)*
-- [x] Ticket belonging to another event produces "Invalid ticket." *(browser camera + auto)*
-- [x] Attendee list displays correct registration and check-in totals. *(auto)*
+### Level 3: 5 of 7 pass
 
-### Level 2
-- [x] Draft events are hidden from attendees. *(auto)*
-- [x] Publishing an event makes it visible. *(auto)*
-- [x] Event with end time before start time is rejected. *(auto)*
-- [x] Capacity cannot be lowered below active registrations. *(auto)*
-- [x] Full event allows waitlist registration. *(auto + browser)*
-- [x] Waitlist position is displayed correctly. *(auto)*
-- [x] Scanning a waitlisted ticket displays "On waitlist — not confirmed." *(auto)*
-- [x] Cancelling a confirmed registration frees one spot. *(auto: attendee and staff)*
-- [x] Cancelled ticket displays "Cancelled" when scanned. *(auto)*
-- [x] First waitlisted attendee can be promoted successfully. *(auto, including refusing to skip the queue or promote into a full event)*
-- [x] Promoted attendee receives a valid confirmed ticket. *(auto)*
-- [x] Checked-in registrations cannot be cancelled. *(auto: attendee and staff)*
-- [x] Undo check-in restores ticket eligibility and records the undo. *(auto + browser)*
-- [x] Dashboard totals match the attendee list. *(auto)*
-- [x] CSV export opens correctly in Excel. *(manual: opened in Excel 16; 10 columns, mobile kept as text with the leading 0, timestamps parsed as dates)*
+| # | Check | Result | How |
+|---|---|---|---|
+| 1 | Scan a ticket from another phone's screen with the camera: correct result, then ready for the next scan | ⬜ Not tested | Needs two phones. Passes in Chrome with a simulated camera. |
+| 2 | Two browsers register for the last spot at the same moment: only one gets it | ✅ Pass | Auto: 12 at once, 1 confirmed |
+| 3 | Two devices check in the same ticket at the same moment: only one says "Checked in" | ✅ Pass | Auto: 8 at once, 1 checked in |
+| 4 | Guess a sequential or edited ticket code: never valid | ✅ Pass | Auto |
+| 5 | Registration and waitlist-promotion emails arrive in the sandbox inbox with the QR or ticket link | ✅ Pass | Manual (Ethereal); contents checked by Auto |
+| 6 | Door staff cannot create or edit events; Organizer can | ✅ Pass | Auto |
+| 7 | The deployed link works on a phone over HTTPS, including the camera | ⬜ Not tested | Needs a phone. Over HTTPS, registration, tickets and check-in pass on both live sites. |
 
-### Level 3
-- [ ] Camera scans a QR code displayed on another phone. *(**Not tested with a physical phone.** Tested in Chrome with a simulated camera showing a real ticket QR: scanned, checked in, then reported "Already checked in".)*
-- [x] Scan result displays correctly and the scanner automatically prepares for the next scan. *(browser)*
-- [x] Manual ticket entry remains available as a fallback. *(browser + auto, including the no-JavaScript form)*
-- [x] Two browsers registering for the last spot simultaneously cannot exceed capacity. *(auto: 12 concurrent registrations for 1 spot gave exactly 1 confirmed; 20 concurrent into 7 spots gave 7 confirmed + 13 waitlisted)*
-- [x] Two devices scanning the same ticket simultaneously cannot both produce a successful first check-in. *(auto: 8 concurrent scans from 2 signed-in sessions gave exactly 1 success, 7 "already", 1 audit entry)*
-- [x] Sequential or modified ticket codes are rejected. *(auto)*
-- [x] Ticket lookup and check-in endpoints have rate limiting. *(auto: also sign-in, registration and cancellation)*
-- [x] Registration confirmation emails arrive in the configured sandbox inbox. *(manual: Ethereal accepted the message and returned a preview link; logged as `sent`)*
-- [x] Waitlist promotion emails arrive in the configured sandbox inbox. *(manual: same as above; promotion email content also checked by auto test)*
-- [x] Email contains the QR code or ticket link. *(auto: both, as an inline PNG attachment and the `/t/<token>` link)*
-- [x] Door Staff cannot create or edit events. *(auto: pages and POSTs refused with 403)*
-- [x] Organizer can create and edit events. *(auto)*
-- [x] Application is accessible online through HTTPS. *(live: registration, waitlist, ticket QR, sign-in and check-in tested on https://daloy-ecru.vercel.app)*
-- [ ] Camera functionality works on the deployed mobile application. *(**Not tested**: needs a real phone)*
+## Completed features
 
-### Additional checks run
-- Check-in on a day other than the event day is refused ("Not the event day"). *(auto)*
-- A failed email send is recorded as `failed` with the error, never as sent. *(manual: unreachable SMTP server)*
-- CSRF tokens are required on every form and API call. *(auto)*
-- Door staff can't reach `/staff`, events, registrations, waitlist, staff or audit pages. *(auto)*
-- No console errors, failed requests or horizontal overflow on any page at 1440×900 and 390×844. *(browser)*
-- The camera is released when the scanner is stopped. *(browser)*
+**Level 1**
+- **Events (01):** upcoming events with Cebu times and spots left; "Full" and "Ended" labels
+- **Registration (02):** an error beside each field, duplicate emails blocked, capacity checked again on the server
+- **Ticket (03):** phone-friendly page with a QR code; find it again with the code plus email or mobile
+- **Staff sign-in (04):** passwords hashed with bcrypt; every staff page protected on the server
+- **Check-in (05):** choose an event and enter a code; results use color, icon and text
+- **Attendee list (06):** totals, search and status filter
 
-## 11. Architecture and Technical Decisions
+**Level 2**
+- **Event management (07):** create, edit, publish and close, with validation
+- **Waitlist (08):** shows the person's position; staff promote the first in line
+- **Cancellation (09):** by the attendee or by staff; the spot is freed
+- **Dashboard (10):** counts per event, no-shows, live check-in counter, CSV export
+- **Undo check-in (11):** records who did it and when
 
-**Structure: vertical slices.** Each feature owns its routes, use cases, queries and views:
+**Level 3**
+- **Camera scanning (12):** shows the result for about 2 seconds, then scans again; manual entry is always there
+- **Race conditions (13)** and **secure QR codes (14):** explained [below](#race-conditions-and-ticket-security)
+- **Email (15):** sent on registration, when joining the waitlist, and on promotion
+- **Roles and audit log (16):** Organizer and Door staff; the log shows who did what, and when
+- **Deployment (17):** live over HTTPS on Vercel and Render, with a Supabase database
 
-```
-src/
-  app.ts, server.ts            Express app factory and entry point (api/index.ts reuses the app for Vercel)
-  features/
-    attendee-registration/     public listing, event page, registerAttendee use case
-    tickets/                   ticket page, QR PNG, lookup, self-cancel
-    staff-auth/                sign-in / sign-out
-    dashboard/                 overview and stats
-    event-management/          create/edit/publish/close, attendee list, CSV
-    attendee-management/       all registrations, staff cancel, resend email
-    waitlist/                  queues and promoteNext
-    check-in/                  checkInTicket, undo, live counter + client/scanner.ts
-    staff-management/          staff accounts (Organizer)
-    audit-log/                 audit viewer (Organizer)
-    account-settings/          change own password
-  shared/                      db pool + migrations, config, validation, tickets, time,
-                               email, audit, HTTP guards/CSRF/rate limits, layouts and partials
-```
+## Tech stack
 
-Routes stay thin. Business rules live in use-case functions such as `registerAttendee`, `checkInTicket`, `promoteNext` and `cancelLockedRegistration`, which the tests call directly as well as through HTTP.
+| Part | Used |
+|---|---|
+| Language | TypeScript 6 |
+| Backend | Node.js, Express 5 |
+| Pages | EJS rendered on the server, plain CSS, small browser scripts |
+| Database | PostgreSQL through `pg`, with parameterized SQL and no ORM |
+| QR codes | `qrcode` to create, `html5-qrcode` to scan |
+| Sign-in and security | `express-session`, `bcryptjs`, `helmet`, `express-rate-limit`, CSRF tokens |
+| Email | `nodemailer` with an Ethereal sandbox inbox |
+| Hosting | Vercel and Render, with Supabase |
 
-**Authentication and authorization**
-- Server-side sessions in Postgres; cookies are `httpOnly`, `sameSite=lax`, and `secure` in production
-- The session ID is regenerated on sign-in
-- `loadUser` re-reads the staff row on every request, so deactivated users lose access immediately
-- `requireStaff` and `requireRole('organizer')` guard every staff route; hiding menu items is only a convenience
-- Synchronizer-token CSRF: a hidden `_csrf` field, or the `X-CSRF-Token` header for fetch calls
-- Sign-in failures return one generic message, and unknown usernames are compared against a dummy hash to reduce timing differences
+The code is split by feature: each folder in [src/features/](src/features) holds that feature's routes, rules, queries and pages. Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-**Registration and capacity**
-- `registerAttendee` runs in a transaction that first takes `SELECT … FROM events WHERE id = $1 FOR UPDATE`
-- It then checks status and end time, looks for an active registration with the same email, and counts `confirmed + checked_in`
-- Below capacity → Confirmed. Otherwise → Waitlisted (if the person asked) or Full.
+## Data model
 
-**Waitlist**
-- The queue is ordered by `(waitlisted_at, id)`, and the position is computed live
-- `promoteNext` locks the event, re-counts, takes the first waitlisted row with `FOR UPDATE`, and refuses if a different person was expected (stale page) or the event is full
-- The email is sent after the transaction commits
+The full schema is in [db/migrations/](db/migrations). [db/supabase_setup.sql](db/supabase_setup.sql) is the same schema in one file.
 
-**QR token security**
-- `generateTicketCode` = prefix + 12 Crockford-base32 random characters (60 bits) + 4-character HMAC-SHA256 check over prefix and body
-- `parseTicketCode` normalises input (case, spaces, dashes, look-alike characters) and verifies the HMAC in constant time before any database query
-- The QR holds only this code. The ticket page uses a separate random `access_token` (24 bytes, base64url) that is never shown in the QR or to staff.
-- Ticket pages send `Cache-Control: no-store`, `noindex` and `no-referrer`
+| Table | Holds | Key columns |
+|---|---|---|
+| `events` | Events | `id`, `title`, `description`, `venue`, `starts_at`, `ends_at`, `capacity`, `status`, `ticket_prefix` |
+| `registrations` | One row per ticket | `id`, `event_id`, `full_name`, `email`, `mobile`, `ticket_code` (unique), `access_token` (unique), `status`, `registered_at`, `checked_in_at`, `checked_in_by` |
+| `staff_users` | Staff accounts | `id`, `name`, `username`, `password_hash`, `role`, `is_active` |
+| `audit_logs` | Key actions | `id`, `staff_user_id`, `action`, `target_type`, `target_id`, `event_id`, `details`, `created_at` |
+| `email_logs` | Each email and whether it was sent | `id`, `registration_id`, `kind`, `status`, `error` |
+| `session` | Signed-in sessions | `sid`, `sess`, `expire` |
 
-**Race-condition prevention**
-- *Last spot:* the event row lock (`FOR UPDATE`) makes concurrent registrations for one event run one at a time, so the capacity count is always current. The partial unique index catches the same email submitted at the same instant; that error is reported as a duplicate.
-- *Double scan:* check-in is a conditional `UPDATE registrations SET status = 'checked_in' … WHERE id = $1 AND status = 'confirmed' RETURNING *`. Postgres row-locks during the update, so a second device's update waits, re-reads the row, matches nothing, and that device is told "Already checked in" with the winner's time.
-- *Undo / cancel / promote* use `FOR UPDATE` on the rows they change.
+`registrations` also records who promoted, cancelled or undid a check-in, and when. Times are stored in UTC and shown in Cebu time.
 
-**Check-in logic** (`checkInTicket`)
-1. Event must exist and not be Draft.
-2. Code must pass the signature check, otherwise "Invalid ticket".
-3. Code must belong to the selected event, otherwise "Invalid ticket".
-4. Status: Cancelled / Waitlisted / already checked in → the matching result.
-5. Confirmed tickets are accepted only between the event's start date and end date in Asia/Manila.
-6. Conditional update, then an audit entry.
+| Ticket status | Uses a spot | What a scan shows |
+|---|---|---|
+| Confirmed | Yes | Checked in (green) |
+| Checked in | Yes | Already checked in + first time (yellow) |
+| Waitlisted | No | On waitlist — not confirmed (red) |
+| Cancelled | No | Cancelled (red) |
+| Unknown code or other event | — | Invalid ticket (red) |
 
-The endpoint is JSON for the scanner. A plain form POST renders the same result without JavaScript.
+## Race conditions and ticket security
 
-**Audit logging**
-- `recordAudit` writes in the same transaction as the change, so an action and its record commit together
-- Each entry stores the actor (staff id plus a name label that survives renames), action, target type/id, event and JSON details
+- **Last spot:** registering runs in a transaction that locks the event row (`SELECT … FOR UPDATE`) before counting spots. People registering at the same moment are handled one at a time, so capacity can't be exceeded.
+- **Same email twice at once:** a partial unique index allows only one active registration per email per event.
+- **Double scan:** check-in is one statement, `UPDATE … SET status = 'checked_in' WHERE id = … AND status = 'confirmed'`. Only the first device changes the row; the second sees "Already checked in".
+- **Ticket codes:** each code has 12 random characters plus a 4-character HMAC signature, such as `CDM-XXXX-XXXX-XXXX-CCCC`. Made-up, edited or sequential codes fail the signature check.
+- **Privacy:** the QR holds only the ticket code. The ticket page's link uses a separate secret token.
+- **Rate limits:** ticket lookup, check-in, registration, cancellation and sign-in are all limited.
 
-**Email delivery**
-- `sendTicketEmail` builds HTML + text, attaches the QR as an inline PNG for confirmed tickets, sends through the configured transport, and writes `email_logs` with the real outcome
-- It never throws into the request; the ticket page and staff flash messages report what actually happened
+## Known limitations
 
-**Time zone**
-- Stored as `timestamptz` (UTC)
-- Converted with `Intl` using `Asia/Manila` for display (12-hour, AM/PM), form inputs, event-day checks and CSV
+- **Three checks need a real phone** and are not tested yet (see the [checklist](#acceptance-checklist)).
+- **Emails go to a sandbox inbox,** never to real attendees.
+- **Emails fail on the Render site,** most likely because its free plan blocks outgoing mail ports. Registration and tickets still work there.
+- **The Render site sleeps when idle,** so its first page can be slow.
+- **Rate limits are counted per server,** so they are looser on Vercel, which can run several at once.
+- **The live counter refreshes every 5 seconds** for scans made on other devices. Your own scans show immediately.
+- **Closed events are hidden** from attendees. Tickets already issued still work.
+- **Waitlist promotion is manual,** and there is no password reset by email. An Organizer can reset staff passwords.
 
-**Frontend and design**
-- Server-rendered pages that work without JavaScript; small ES modules add the camera, dialogs, toasts, live polling and chart tooltips
-- The brand colours (blues `#0068ff` / `#0c52a1`, navy `#0b1f3a`, teal accent) draw on the CubeTech palette. The console layout (sidebar, breadcrumbs, stat tiles, cards and tables) follows a Pebble-style dashboard structure.
-- The name EventPass and its mark are original
-
-## 12. Deployment Instructions (Supabase + Vercel + Render)
-
-Both hosts run the same app against one Supabase database. Use the **same `TICKET_HMAC_SECRET`** on both, or tickets issued on one site are rejected on the other.
-
-1. **Database (Supabase):** click Connect, then copy the **Transaction pooler** string (port 6543) and put the database password in it. Save it as `DATABASE_URL` in a git-ignored `.env.deploy`, with `DATABASE_SSL=true`, `SESSION_SECRET`, `TICKET_HMAC_SECRET` and `EMAIL_TRANSPORT`.
-2. **Schema and first account**, from your machine:
-   ```bash
-   npx tsx --env-file=.env.deploy src/shared/db/migrate.ts
-   npx tsx --env-file=.env.deploy src/scripts/create-organizer.ts <username> "<Full name>"
-   ```
-   The second command prints a random password once. Don't load the demo seed on a public site unless you accept that its passwords are published in this README.
-3. **GitHub:** push the repository.
-4. **Vercel:** import the repository and add the variables from `.env.deploy`. Build settings come from [vercel.json](vercel.json). Don't add `NODE_ENV`: Vercel sets it at runtime, and setting it yourself makes the install skip the build tools.
-5. **Render:** New > Blueprint, pick the repository, and fill in the values it asks for. Settings come from [render.yaml](render.yaml). Free services sleep when idle, so the first visit can be slow.
-6. Open `/healthz` on each site. `{"ok":true}` means the database is reachable.
-
-`APP_URL` is only needed for a custom domain; otherwise the app uses the address the host provides. Both hosts serve HTTPS, which browsers require for camera access.
-
-**Supabase security:** Supabase exposes `public` tables through its own web API. Migration `002_lock_down_data_api.sql` enables row-level security and revokes that API's access, so only this app can read the data.
-
-**TypeScript stays on version 6:** Vercel's function builder crashes with TypeScript 7.
-
-## 13. Known Limitations
-
-- **Three checks that need a real phone are untested** (see section 2).
-- **Emails fail on Render.** In live testing the Vercel site's emails were accepted by the sandbox and the Render site's were logged as `failed`, most likely because Render's free plan blocks outgoing SMTP ports. Registration and tickets still work.
-- **Rate limits are stored in memory per instance.** On serverless or multiple instances each instance counts separately, so limits are looser than configured. A shared store such as Redis would make them exact.
-- **Check-in counter** updates by polling every 5 s, not over websockets. A device's own scans update immediately.
-- **Ethereal** (default transport) creates a new throwaway inbox each time the server starts; its login is printed to the server console. Use a fixed SMTP account in production. Messages go to the sandbox only and are never delivered to real addresses.
-- **Event day** means the calendar dates covered by the event in Cebu time. Check-in is allowed all day on those dates, including before the start time.
-- **Closed events** are hidden from the public site entirely (the same as Drafts). Their existing tickets can still be checked in.
-- No self-service password reset by email. Organizers reset staff passwords.
-- Waitlist promotion is manual; nothing promotes automatically when someone cancels.
-
-## 14. Testing Guide
-
-**Automated** (44 tests; uses `TEST_DATABASE_URL`, which is **wiped**):
+## Tests
 
 ```bash
-npm run typecheck   # server, tests and browser scripts
-npm test            # unit, integration (HTTP), concurrency and rate-limit tests
+npm test
 ```
 
-| File | Covers |
-|---|---|
-| `tests/unit.test.ts` | ticket code generation and forgery rejection, mobile/email validation, Manila 12-hour time |
-| `tests/registration.test.ts` | registration, duplicates, re-register after cancel, Full / waitlist, draft/closed/ended, **concurrent last-spot and duplicate-email races**, ticket lookup, self-cancel, QR download |
-| `tests/checkin.test.ts` | all scan results, **8 simultaneous scans**, wrong day, undo + re-check-in, no-JS form, live counter |
-| `tests/staff.test.ts` | auth redirects, role restrictions, CSRF, event create/edit rules, publish, staff cancel, promotion + email, **concurrent promotions**, dashboard vs attendee-list totals, CSV format, email contents, staff management |
-| `tests/ratelimit.test.ts` | lookup, sign-in, check-in, registration and cancellation limits |
-
-**Manual walkthrough**
-
-1. `npm run seed -- --reset`, then `npm run dev`.
-2. On a phone-sized window, open `http://localhost:3000`:
-   - Register for **Cebu Dev Meetup 2026** and check the ticket and QR.
-   - Open **Cebu Startup Pitch Night**: it shows Full, and you can join the waitlist.
-3. On the ticket page:
-   - Note the code, then use **My ticket** with the code and your email.
-   - Try a wrong email: it says "Ticket not found".
-4. Sign in as `doorstaff`:
-   - Choose Cebu Dev Meetup and start the camera.
-   - Show the ticket QR from another screen: green, then scan again for yellow.
-   - Type a made-up code: red.
-   - Undo a check-in from "Recent check-ins".
-5. Sign in as `organizer`:
-   - Dashboard; Events → an event → attendee list, search, CSV
-   - Waitlist → Promote, and check the sandbox email link on the registration page
-   - Cancel a registration; Audit log
-6. Camera on a real phone needs HTTPS: use the deployed site, or a tunnel to your machine.
-
-## 15. Submission Summary
-
-| | |
-|---|---|
-| Final achieved level | **Level 3 implemented**. Verified through Level 2, except one Level 1 check that needs a real phone. Level 3 still needs deployment and real-phone camera checks. |
-| Completed features | Everything listed in section 9 |
-| Acceptance results | **39 passed, 0 failed, 3 not yet tested** (phone QR app, physical-phone camera scan, deployed mobile camera) |
-| Automated tests | 44 / 44 passing |
-| Demo accounts | `organizer` / `Organizer@2026`, `doorstaff` / `DoorStaff@2026` |
-| Local URLs | Attendee site http://localhost:3000/ · Staff console http://localhost:3000/staff/login |
-| Deployed URL | Not yet deployed |
+All 44 tests pass. They cover registration, ticket lookup, check-in, the waitlist, cancellation, roles, CSV export, rate limits, and simultaneous registrations, scans and promotions.

@@ -262,6 +262,10 @@ hr { border: 0; border-top: 1px solid var(--divider); margin: var(--s-6) 0; }
 
 /* ---------------------------------------------------------- Stat tiles --- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s-3); }
+/* Six tiles: an even 3 x 2 at laptop widths instead of a lone tile on row two */
+@media (min-width: 600px) and (max-width: 1399px) {
+  .stats:has(> :nth-child(6)) { grid-template-columns: repeat(3, 1fr); }
+}
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-4) var(--s-5); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .stat__label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--text-2); font-weight: 500; }
 .stat__label .icon { color: var(--text-3); }
@@ -286,7 +290,8 @@ hr { border: 0; border-top: 1px solid var(--divider); margin: var(--s-6) 0; }
 
 /* -------------------------------------------------------------- Alerts --- */
 .alert { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); border-radius: var(--r-md); border: 1px solid; font-size: var(--text-base); }
-.alert .icon { margin-top: 2px; }
+.alert .icon { margin-top: 2px; flex-shrink: 0; }
+.alert > div { min-width: 0; overflow-wrap: anywhere; }
 .alert__title { font-weight: 600; }
 .alert a { font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .alert--info { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
@@ -386,7 +391,7 @@ hr { border: 0; border-top: 1px solid var(--divider); margin: var(--s-6) 0; }
 
 /* ------------------------------------------------------ Progress / bars - */
 .meter { height: 8px; background: var(--chart-track); border-radius: var(--r-pill); overflow: hidden; }
-.meter__fill { height: 100%; background: var(--primary); border-radius: var(--r-pill); }
+.meter__fill { display: block; height: 100%; background: var(--primary); border-radius: var(--r-pill); }
 .meter--warning .meter__fill { background: var(--warning-solid); }
 .meter--danger .meter__fill { background: var(--danger-solid); }
 /* Thin segmented bar (one whole split into parts), 2px surface gap between parts */
@@ -415,9 +420,10 @@ hr { border: 0; border-top: 1px solid var(--divider); margin: var(--s-6) 0; }
 .colchart__col:hover .colchart__bar, .colchart__col:focus-visible .colchart__bar { opacity: 0.8; }
 .colchart__col:hover, .colchart__col:focus-visible { background: rgba(0, 104, 255, 0.05); border-radius: var(--r-xs); box-shadow: none; }
 .colchart__cap { position: absolute; bottom: calc(var(--h) + 4px); font-size: 11px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.colchart__axis { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 6px; font-size: 11px; color: var(--text-3); text-align: center; }
+.colchart__axis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 6px; font-size: 11px; color: var(--text-3); text-align: center; }
 .colchart__axis span:not(.is-shown) { visibility: hidden; }
-.colchart__axis .is-today { color: var(--text); font-weight: 600; }
+.colchart__axis span { justify-self: center; white-space: nowrap; }
+.colchart__axis .is-today { justify-self: end; color: var(--text); font-weight: 600; }
 .chart-tooltip { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, -100%); background: var(--navy-900); color: #fff; font-size: var(--text-xs); padding: 6px 9px; border-radius: var(--r-sm); white-space: nowrap; box-shadow: var(--shadow-pop); }
 .chart-tooltip strong { font-size: var(--text-sm); }
 
